@@ -1,0 +1,20 @@
+services:
+  sqlhoused:
+    build: .
+    ports:
+      - "127.0.0.1:8086:8086"
+    environment:
+      SQLHOUSE_BIND: "0.0.0.0:8086"
+      SQLHOUSE_DATA_DIR: "/var/lib/sqlhouse"
+      SQLHOUSE_WAREHOUSE_ID: "local-wh-0001"
+      SQLHOUSE_PUBLIC_BASE_URL: "http://127.0.0.1:8086"
+    volumes:
+      - sqlhouse_data:/var/lib/sqlhouse
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://127.0.0.1:8086/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+volumes:
+  sqlhouse_data:

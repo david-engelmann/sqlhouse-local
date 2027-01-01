@@ -493,19 +493,36 @@ impl CatalogStore {
             .map(|b| (*b.schema()).clone())
             .ok_or_else(|| CatalogError::InvalidArgument("batches must not be empty".into()))?;
 
-        let table = deltalake::operations::write::WriteBuilder::new(
-            deltalake::logstore::logstore_for(
+        let log_exists = tokio::fs::try_exists(storage_dir.join("_delta_log"))
+            .await
+            .unwrap_or(false);
+        let (log_store, existing_snapshot) = if log_exists {
+            let existing = open_table(table_url.clone()).await.map_err(|e| {
+                CatalogError::Delta(format!(
+                    "failed to open existing delta table '{full_name}': {e}"
+                ))
+            })?;
+            let snap = existing
+                .snapshot()
+                .map_err(|e| CatalogError::Delta(e.to_string()))?
+                .snapshot()
+                .clone();
+            (existing.log_store(), Some(snap))
+        } else {
+            let store = deltalake::logstore::logstore_for(
                 &table_url,
                 deltalake::logstore::StorageConfig::default(),
             )
-            .map_err(|e| CatalogError::Delta(e.to_string()))?,
-            None,
-        )
-        .with_input_batches(batches)
-        .with_save_mode(save_mode)
-        .with_table_name(full_name.clone())
-        .await
-        .map_err(|e| CatalogError::Delta(e.to_string()))?;
+            .map_err(|e| CatalogError::Delta(e.to_string()))?;
+            (store, None)
+        };
+
+        let table = deltalake::operations::write::WriteBuilder::new(log_store, existing_snapshot)
+            .with_input_batches(batches)
+            .with_save_mode(save_mode)
+            .with_table_name(full_name.clone())
+            .await
+            .map_err(|e| CatalogError::Delta(e.to_string()))?;
 
         let _ = table;
         let columns = arrow_schema
@@ -522,7 +539,16 @@ impl CatalogStore {
             })
             .collect();
 
+        let key = full_name.to_ascii_lowercase();
         let now = Utc::now().timestamp_millis();
+        let created_at = self
+            .state
+            .read()
+            .await
+            .tables
+            .get(&key)
+            .map(|t| t.created_at)
+            .unwrap_or(now);
         let info = TableInfo {
             name: table_name,
             catalog_name,
@@ -535,14 +561,10 @@ impl CatalogStore {
             comment: None,
             columns,
             properties: BTreeMap::new(),
-            created_at: now,
+            created_at,
             updated_at: now,
         };
-        self.state
-            .write()
-            .await
-            .tables
-            .insert(full_name.to_ascii_lowercase(), info.clone());
+        self.state.write().await.tables.insert(key, info.clone());
         self.persist().await?;
         Ok(info)
     }
@@ -735,5 +757,77 @@ fn arrow_type_to_uc_name(dt: &arrow::datatypes::DataType) -> &'static str {
         DataType::Timestamp(_, _) => "TIMESTAMP",
         DataType::Binary | DataType::LargeBinary => "BINARY",
         _ => "STRING",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use arrow::array::{Int64Array, StringArray};
+    use arrow::datatypes::{DataType, Field};
+    use std::sync::Arc;
+    use tempfile::tempdir;
+
+    #[tokio::test]
+    async fn delta_append_increments_version_and_preserves_created_at() {
+        let tmp = tempdir().unwrap();
+        let store = CatalogStore::open(tmp.path(), "local-wh-0001")
+            .await
+            .unwrap();
+        let schema = Arc::new(ArrowSchema::new(vec![
+            Field::new("id", DataType::Int64, false),
+            Field::new("name", DataType::Utf8, false),
+        ]));
+        let b1 = RecordBatch::try_new(
+            schema.clone(),
+            vec![
+                Arc::new(Int64Array::from(vec![1, 2])),
+                Arc::new(StringArray::from(vec!["a", "b"])),
+            ],
+        )
+        .unwrap();
+        let b2 = RecordBatch::try_new(
+            schema,
+            vec![
+                Arc::new(Int64Array::from(vec![3])),
+                Arc::new(StringArray::from(vec!["c"])),
+            ],
+        )
+        .unwrap();
+
+        let t0 = store
+            .write_delta_table(
+                "workspace",
+                "default",
+                "items",
+                vec![b1],
+                SaveMode::Overwrite,
+                "test",
+            )
+            .await
+            .unwrap();
+        let dt0 = store
+            .open_delta_table("workspace.default.items")
+            .await
+            .unwrap();
+        assert_eq!(dt0.version(), Some(0));
+
+        let t1 = store
+            .write_delta_table(
+                "workspace",
+                "default",
+                "items",
+                vec![b2],
+                SaveMode::Append,
+                "test",
+            )
+            .await
+            .unwrap();
+        let dt1 = store
+            .open_delta_table("workspace.default.items")
+            .await
+            .unwrap();
+        assert_eq!(dt1.version(), Some(1));
+        assert_eq!(t0.created_at, t1.created_at);
     }
 }

@@ -24,3 +24,8 @@ pub use volume_fs::{
 pub fn store_save_mode_overwrite() -> deltalake::protocol::SaveMode {
     deltalake::protocol::SaveMode::Overwrite
 }
+
+/// Re-export `SaveMode::Append` so downstream SQL/fixture code avoids importing `deltalake` directly.
+pub fn store_save_mode_append() -> deltalake::protocol::SaveMode {
+    deltalake::protocol::SaveMode::Append
+}

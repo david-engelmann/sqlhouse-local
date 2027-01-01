@@ -90,12 +90,32 @@ enum Commands {
         #[arg(long, default_value = "tests/fixtures/live")]
         out: PathBuf,
     },
-    /// Audit committed VCR fixtures for secret leaks and optionally replay with --strict-diff.
+    /// Replay committed VCR fixtures for secret leaks and optionally with --strict-diff.
     VcrReplay {
         #[arg(long, default_value = "tests/fixtures/live")]
         fixtures: PathBuf,
         #[arg(long)]
         strict_diff: bool,
+    },
+    /// Mint a local OAuth 2.0 bearer token from /oidc/v1/token.
+    Token {
+        #[arg(long, default_value = "http://127.0.0.1:8086")]
+        endpoint: String,
+        #[arg(long, default_value = "sqlhouse-admin")]
+        client_id: String,
+        #[arg(long, default_value = "local-admin-dev-secret")]
+        client_secret: String,
+        #[arg(long)]
+        raw: bool,
+    },
+    /// Inspect local Unity Catalog metadata and live Delta table versions on disk.
+    Inspect {
+        #[arg(long, default_value = ".sqlhouse-data")]
+        data_dir: PathBuf,
+        #[arg(long, default_value = "local-wh-0001")]
+        warehouse_id: String,
+        #[arg(long)]
+        json: bool,
     },
 }
 
@@ -382,6 +402,142 @@ async fn run(cli: Cli) -> Result<(), AppExit> {
                 .await
                 .map_err(|e| AppExit::Vcr(e.to_string()))?;
             println!("VCR replay clean across {count} case(s) (strict_diff={strict_diff}).");
+            Ok(())
+        }
+        Commands::Token {
+            endpoint,
+            client_id,
+            client_secret,
+            raw,
+        } => {
+            let client = reqwest::Client::new();
+            let base = endpoint.trim_end_matches('/');
+            let resp = client
+                .post(format!("{base}/oidc/v1/token"))
+                .form(&[
+                    ("grant_type", "client_credentials"),
+                    ("client_id", &client_id),
+                    ("client_secret", &client_secret),
+                ])
+                .send()
+                .await
+                .map_err(|e| AppExit::Runtime(e.to_string()))?;
+            if !resp.status().is_success() {
+                return Err(AppExit::Runtime(format!(
+                    "token exchange failed with HTTP {}",
+                    resp.status()
+                )));
+            }
+            let tok: Value = resp
+                .json()
+                .await
+                .map_err(|e| AppExit::Runtime(e.to_string()))?;
+            if raw {
+                let access = tok
+                    .get("access_token")
+                    .and_then(Value::as_str)
+                    .ok_or_else(|| AppExit::Runtime("missing access_token in response".into()))?;
+                println!("{access}");
+            } else {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&tok)
+                        .map_err(|e| AppExit::Runtime(e.to_string()))?
+                );
+            }
+            Ok(())
+        }
+        Commands::Inspect {
+            data_dir,
+            warehouse_id,
+            json: as_json,
+        } => {
+            let catalog = CatalogStore::open(&data_dir, &warehouse_id)
+                .await
+                .map_err(|e| AppExit::Runtime(e.to_string()))?;
+            let catalogs = catalog.list_catalogs().await;
+            let mut summary = Vec::new();
+            for cat in &catalogs {
+                let schemas = catalog
+                    .list_schemas(&cat.name)
+                    .await
+                    .map_err(|e| AppExit::Runtime(e.to_string()))?;
+                let mut schema_entries = Vec::new();
+                for sch in &schemas {
+                    let tables = catalog
+                        .list_tables(&cat.name, &sch.name)
+                        .await
+                        .map_err(|e| AppExit::Runtime(e.to_string()))?;
+                    let mut table_entries = Vec::new();
+                    for tbl in &tables {
+                        let version = catalog
+                            .open_delta_table(&tbl.full_name)
+                            .await
+                            .ok()
+                            .and_then(|dt| dt.version());
+                        table_entries.push(json!({
+                            "full_name": tbl.full_name,
+                            "format": tbl.data_source_format,
+                            "delta_version": version,
+                            "columns": tbl.columns.len(),
+                        }));
+                    }
+                    let volumes = catalog
+                        .list_volumes(&cat.name, &sch.name)
+                        .await
+                        .map_err(|e| AppExit::Runtime(e.to_string()))?;
+                    let volume_names: Vec<String> =
+                        volumes.iter().map(|v| v.full_name.clone()).collect();
+                    schema_entries.push(json!({
+                        "full_name": sch.full_name,
+                        "tables": table_entries,
+                        "volumes": volume_names,
+                    }));
+                }
+                summary.push(json!({
+                    "name": cat.name,
+                    "schemas": schema_entries,
+                }));
+            }
+            let report = json!({
+                "data_dir": data_dir.display().to_string(),
+                "catalogs": summary,
+            });
+            if as_json {
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(&report)
+                        .map_err(|e| AppExit::Runtime(e.to_string()))?
+                );
+            } else {
+                println!("Catalog store: {}", data_dir.display());
+                for cat in summary {
+                    println!("  catalog: {}", cat["name"].as_str().unwrap_or(""));
+                    if let Some(schemas) = cat["schemas"].as_array() {
+                        for sch in schemas {
+                            println!("    schema: {}", sch["full_name"].as_str().unwrap_or(""));
+                            if let Some(tables) = sch["tables"].as_array() {
+                                for tbl in tables {
+                                    let ver = tbl["delta_version"]
+                                        .as_i64()
+                                        .map(|v| format!("v{v}"))
+                                        .unwrap_or_else(|| "uninitialized".to_string());
+                                    println!(
+                                        "      table: {} (DELTA, {ver}, {} cols)",
+                                        tbl["full_name"].as_str().unwrap_or(""),
+                                        tbl["columns"].as_u64().unwrap_or(0)
+                                    );
+                                }
+                            }
+                            if let Some(vols) = sch["volumes"].as_array() {
+                                for vol in vols {
+                                    println!("      volume: {}", vol.as_str().unwrap_or(""));
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             Ok(())
         }
     }

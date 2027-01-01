@@ -360,3 +360,428 @@ async fn volumes_crud_rbac_and_traversal_defense() {
         .unwrap();
     assert_eq!(resp.status(), StatusCode::BAD_REQUEST);
 }
+
+#[tokio::test]
+async fn sql_ddl_dml_lifecycle_and_rbac() {
+    let (router, _tmp, admin_tok, reader_tok, _guest_tok) = setup_app().await;
+
+    // Reader cannot run DDL or DML
+    let (st, resp) = send_json(
+        &router,
+        Method::POST,
+        "/api/2.0/sql/statements",
+        Some(&reader_tok),
+        Some(json!({
+            "statement": "CREATE SCHEMA workspace.analytics",
+            "warehouse_id": "local-wh-0001"
+        })),
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(resp["status"]["state"], "FAILED");
+    assert_eq!(resp["status"]["error"]["error_code"], "PERMISSION_DENIED");
+
+    // Admin runs full DDL + DML + Pipe SQL + teardown lifecycle
+    for sql in [
+        "CREATE SCHEMA IF NOT EXISTS workspace.analytics",
+        "CREATE TABLE IF NOT EXISTS workspace.analytics.orders (id BIGINT, item STRING, amount DOUBLE) USING DELTA",
+        "INSERT INTO workspace.analytics.orders VALUES (1, 'widget', 12.5), (2, 'gadget', 25.0)",
+        "INSERT INTO workspace.analytics.orders VALUES (3, 'gizmo', 7.5)",
+        "CREATE VOLUME IF NOT EXISTS workspace.analytics.raw_data",
+    ] {
+        let (st, resp) = send_json(
+            &router,
+            Method::POST,
+            "/api/2.0/sql/statements",
+            Some(&admin_tok),
+            Some(json!({
+                "statement": sql,
+                "warehouse_id": "local-wh-0001"
+            })),
+        )
+        .await;
+        assert_eq!(st, StatusCode::OK, "failed on {sql}");
+        assert_eq!(
+            resp["status"]["state"], "SUCCEEDED",
+            "sql={sql}, resp={resp}"
+        );
+    }
+
+    // Verify INSERT appended real Delta rows (3 rows total)
+    let (st, resp) = send_json(
+        &router,
+        Method::POST,
+        "/api/2.0/sql/statements",
+        Some(&admin_tok),
+        Some(json!({
+            "statement": "FROM workspace.analytics.orders |> ORDER BY id",
+            "warehouse_id": "local-wh-0001"
+        })),
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(resp["status"]["state"], "SUCCEEDED");
+    assert_eq!(resp["result"]["data_array"].as_array().unwrap().len(), 3);
+    assert_eq!(resp["result"]["data_array"][2][1], "gizmo");
+
+    // DESCRIBE TABLE
+    let (st, resp) = send_json(
+        &router,
+        Method::POST,
+        "/api/2.0/sql/statements",
+        Some(&admin_tok),
+        Some(json!({
+            "statement": "DESCRIBE TABLE workspace.analytics.orders",
+            "warehouse_id": "local-wh-0001"
+        })),
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(resp["status"]["state"], "SUCCEEDED");
+    assert_eq!(resp["result"]["data_array"].as_array().unwrap().len(), 3);
+    assert_eq!(resp["result"]["data_array"][0][0], "id");
+
+    // SHOW VOLUMES
+    let (st, resp) = send_json(
+        &router,
+        Method::POST,
+        "/api/2.0/sql/statements",
+        Some(&admin_tok),
+        Some(json!({
+            "statement": "SHOW VOLUMES IN workspace.analytics",
+            "warehouse_id": "local-wh-0001"
+        })),
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(resp["status"]["state"], "SUCCEEDED");
+    assert_eq!(resp["result"]["data_array"][0][1], "raw_data");
+
+    // INSERT INTO ... SELECT and INSERT OVERWRITE
+    let (st, resp) = send_json(
+        &router,
+        Method::POST,
+        "/api/2.0/sql/statements",
+        Some(&admin_tok),
+        Some(json!({
+            "statement": "INSERT OVERWRITE workspace.analytics.orders SELECT id, item, amount FROM workspace.analytics.orders WHERE id <= 2",
+            "warehouse_id": "local-wh-0001"
+        })),
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(resp["status"]["state"], "SUCCEEDED", "resp={resp}");
+    assert_eq!(resp["result"]["data_array"][0][0], "2");
+
+    // CTAS
+    let (st, resp) = send_json(
+        &router,
+        Method::POST,
+        "/api/2.0/sql/statements",
+        Some(&admin_tok),
+        Some(json!({
+            "statement": "CREATE TABLE workspace.analytics.orders_copy AS SELECT id, item FROM workspace.analytics.orders ORDER BY id",
+            "warehouse_id": "local-wh-0001"
+        })),
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(resp["status"]["state"], "SUCCEEDED", "resp={resp}");
+
+    // Reader cannot MODIFY (INSERT)
+    let (st, resp) = send_json(
+        &router,
+        Method::POST,
+        "/api/2.0/sql/statements",
+        Some(&reader_tok),
+        Some(json!({
+            "statement": "INSERT INTO workspace.analytics.orders VALUES (9, 'bad', 1.0)",
+            "warehouse_id": "local-wh-0001"
+        })),
+    )
+    .await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(resp["status"]["state"], "FAILED");
+    assert_eq!(resp["status"]["error"]["error_code"], "PERMISSION_DENIED");
+
+    // Drop table, volume, and schema
+    for sql in [
+        "DROP TABLE IF EXISTS workspace.analytics.orders_copy",
+        "DROP TABLE IF EXISTS workspace.analytics.orders",
+        "DROP VOLUME IF EXISTS workspace.analytics.raw_data",
+        "DROP SCHEMA IF EXISTS workspace.analytics CASCADE",
+    ] {
+        let (st, resp) = send_json(
+            &router,
+            Method::POST,
+            "/api/2.0/sql/statements",
+            Some(&admin_tok),
+            Some(json!({
+                "statement": sql,
+                "warehouse_id": "local-wh-0001"
+            })),
+        )
+        .await;
+        assert_eq!(st, StatusCode::OK);
+        assert_eq!(
+            resp["status"]["state"], "SUCCEEDED",
+            "sql={sql}, resp={resp}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn multi_chunk_external_links_row_limit_console_oauth_and_test_server() {
+    let srv = sqlhouse_api::SqlhouseTestServer::start_with_chunk_rows(2)
+        .await
+        .unwrap();
+    let client = reqwest::Client::new();
+    let base = srv.base_url();
+
+    // Embedded Web Console at GET /
+    let console_resp = client.get(format!("{base}/")).send().await.unwrap();
+    assert_eq!(console_resp.status(), reqwest::StatusCode::OK);
+    let ct = console_resp
+        .headers()
+        .get("content-type")
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("");
+    assert!(ct.contains("text/html"));
+    let html = console_resp.text().await.unwrap();
+    assert!(html.contains("Not affiliated with or endorsed by Databricks."));
+
+    // OAuth 2.0 via form, JSON, and Basic Auth
+    let form_tok = client
+        .post(format!("{base}/oidc/v1/token"))
+        .form(&[
+            ("grant_type", "client_credentials"),
+            ("client_id", "sqlhouse-admin"),
+            ("client_secret", "local-admin-dev-secret"),
+        ])
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(form_tok.status(), reqwest::StatusCode::OK);
+
+    let json_tok = client
+        .post(format!("{base}/oidc/v1/token"))
+        .json(&json!({
+            "grant_type": "client_credentials",
+            "client_id": "sqlhouse-reader",
+            "client_secret": "local-reader-dev-secret"
+        }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(json_tok.status(), reqwest::StatusCode::OK);
+
+    let basic_tok = client
+        .post(format!("{base}/oidc/v1/token"))
+        .basic_auth("sqlhouse-admin", Some("local-admin-dev-secret"))
+        .form(&[("grant_type", "client_credentials")])
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(basic_tok.status(), reqwest::StatusCode::OK);
+    let bearer = basic_tok.json::<Value>().await.unwrap()["access_token"]
+        .as_str()
+        .unwrap()
+        .to_string();
+
+    // Seed 5-row Delta table via SQL
+    let mut create_and_fill = vec![
+        "CREATE TABLE workspace.default.nums (id BIGINT, label STRING) USING DELTA",
+        "INSERT INTO workspace.default.nums VALUES (1, 'one'), (2, 'two'), (3, 'three'), (4, 'four'), (5, 'five')",
+    ];
+    for sql in create_and_fill.drain(..) {
+        let resp: Value = client
+            .post(format!("{base}/api/2.0/sql/statements"))
+            .bearer_auth(&bearer)
+            .json(&json!({
+                "statement": sql,
+                "warehouse_id": srv.warehouse_id(),
+                "wait_timeout": "30s"
+            }))
+            .send()
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert_eq!(resp["status"]["state"], "SUCCEEDED", "resp={resp}");
+    }
+
+    // Multi-chunk EXTERNAL_LINKS pagination (2 rows/chunk -> 3 chunks)
+    for (fmt, expected_ct) in [
+        ("ARROW_STREAM", "application/vnd.apache.arrow.stream"),
+        ("JSON_ARRAY", "application/json"),
+        ("CSV", "text/csv"),
+    ] {
+        let resp: Value = client
+            .post(format!("{base}/api/2.0/sql/statements"))
+            .bearer_auth(&bearer)
+            .json(&json!({
+                "statement": "SELECT id, label FROM workspace.default.nums ORDER BY id",
+                "warehouse_id": srv.warehouse_id(),
+                "disposition": "EXTERNAL_LINKS",
+                "format": fmt,
+                "wait_timeout": "30s"
+            }))
+            .send()
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert_eq!(resp["status"]["state"], "SUCCEEDED");
+        assert_eq!(resp["manifest"]["total_chunk_count"], 3);
+        assert_eq!(resp["manifest"]["total_row_count"], 5);
+        assert_eq!(resp["result"]["next_chunk_index"], 1);
+        let stmt_id = resp["statement_id"].as_str().unwrap();
+
+        let mut total_rows = 0usize;
+        for chunk_idx in 0..3 {
+            let chunk_meta: Value = if chunk_idx == 0 {
+                resp["result"].clone()
+            } else {
+                client
+                    .get(format!(
+                        "{base}/api/2.0/sql/statements/{stmt_id}/result/chunks/{chunk_idx}"
+                    ))
+                    .bearer_auth(&bearer)
+                    .send()
+                    .await
+                    .unwrap()
+                    .json()
+                    .await
+                    .unwrap()
+            };
+            let url = chunk_meta["external_links"][0]["external_link"]
+                .as_str()
+                .unwrap();
+            let dl = client.get(url).send().await.unwrap();
+            assert_eq!(dl.status(), reqwest::StatusCode::OK);
+            let ct = dl
+                .headers()
+                .get("content-type")
+                .and_then(|v| v.to_str().ok())
+                .unwrap_or("");
+            assert!(ct.contains(expected_ct), "fmt={fmt}, ct={ct}");
+            let bytes = dl.bytes().await.unwrap();
+            match fmt {
+                "ARROW_STREAM" => {
+                    let r = StreamReader::try_new(std::io::Cursor::new(bytes), None).unwrap();
+                    for b in r {
+                        total_rows += b.unwrap().num_rows();
+                    }
+                }
+                "JSON_ARRAY" => {
+                    let rows: Vec<Value> = serde_json::from_slice(&bytes).unwrap();
+                    total_rows += rows.len();
+                }
+                _ => {
+                    let text = String::from_utf8(bytes.to_vec()).unwrap();
+                    let lines: Vec<&str> = text.lines().collect();
+                    total_rows += if chunk_idx == 0 {
+                        lines.len().saturating_sub(1)
+                    } else {
+                        lines.len()
+                    };
+                }
+            }
+        }
+        assert_eq!(total_rows, 5, "fmt={fmt}");
+    }
+
+    // row_limit truncation
+    let trunc: Value = client
+        .post(format!("{base}/api/2.0/sql/statements"))
+        .bearer_auth(&bearer)
+        .json(&json!({
+            "statement": "SELECT id, label FROM workspace.default.nums ORDER BY id",
+            "warehouse_id": srv.warehouse_id(),
+            "row_limit": 2,
+            "wait_timeout": "30s"
+        }))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(trunc["manifest"]["truncated"], true);
+    assert_eq!(trunc["result"]["data_array"].as_array().unwrap().len(), 2);
+
+    // Async wait_timeout: 0s submit + poll + cancel
+    let submitted: Value = client
+        .post(format!("{base}/api/2.0/sql/statements"))
+        .bearer_auth(&bearer)
+        .json(&json!({
+            "statement": "SELECT id FROM workspace.default.nums",
+            "warehouse_id": srv.warehouse_id(),
+            "wait_timeout": "0s"
+        }))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    let async_id = submitted["statement_id"].as_str().unwrap();
+    let cancel_resp = client
+        .post(format!("{base}/api/2.0/sql/statements/{async_id}/cancel"))
+        .bearer_auth(&bearer)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(cancel_resp.status(), reqwest::StatusCode::OK);
+
+    // Volume HEAD check
+    client
+        .post(format!("{base}/api/2.1/unity-catalog/volumes"))
+        .bearer_auth(&bearer)
+        .json(&json!({
+            "name": "hv",
+            "catalog_name": "workspace",
+            "schema_name": "default"
+        }))
+        .send()
+        .await
+        .unwrap();
+    client
+        .put(format!(
+            "{base}/api/2.0/fs/files/Volumes/workspace/default/hv/a.txt"
+        ))
+        .bearer_auth(&bearer)
+        .body("123456")
+        .send()
+        .await
+        .unwrap();
+    let head = client
+        .head(format!(
+            "{base}/api/2.0/fs/files/Volumes/workspace/default/hv/a.txt"
+        ))
+        .bearer_auth(&bearer)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(head.status(), reqwest::StatusCode::OK);
+    assert_eq!(
+        head.headers()
+            .get("content-length")
+            .and_then(|v| v.to_str().ok()),
+        Some("6")
+    );
+
+    // Prometheus metrics
+    let metrics_text = client
+        .get(format!("{base}/metrics"))
+        .send()
+        .await
+        .unwrap()
+        .text()
+        .await
+        .unwrap();
+    assert!(metrics_text.contains("sqlhouse_statements_total"));
+    assert!(metrics_text.contains("sqlhouse_pipe_queries_lowered_total"));
+}

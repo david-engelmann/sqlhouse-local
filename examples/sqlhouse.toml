@@ -1,0 +1,28 @@
+# Example local development configuration for sqlhoused.
+# Replace all local dev secrets before exposing beyond loopback.
+
+[auth]
+token_ttl_secs = 3600
+
+[[auth.principals]]
+client_id = "sqlhouse-admin"
+client_secret = "local-admin-dev-secret"
+display_name = "sqlhouse-admin"
+is_admin = true
+grants = [{ scope = "*", privileges = ["ALL_PRIVILEGES"] }]
+
+[[auth.principals]]
+client_id = "sqlhouse-reader"
+client_secret = "local-reader-dev-secret"
+display_name = "sqlhouse-reader"
+is_admin = false
+grants = [
+  { scope = "workspace", privileges = ["USE_CATALOG", "USE_SCHEMA", "SELECT", "READ_VOLUME"] }
+]
+
+[[auth.principals]]
+client_id = "sqlhouse-guest"
+client_secret = "local-guest-dev-secret"
+display_name = "sqlhouse-guest"
+is_admin = false
+grants = []

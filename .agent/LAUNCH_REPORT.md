@@ -1,17 +1,17 @@
 # Launch Report — sqlhouse-local `0.1.0`
 
 **Date:** 2027-01-01  
-**Status:** Ready for `0.1.0` push to `main` (not published to crates.io yet)
+**Status:** Launch-ready on `main` (not published to crates.io yet)
 
 > Not affiliated with or endorsed by Databricks.
 
 ## Workspace Architecture
 Five MIT-licensed Rust crates (edition 2021, MSRV `1.95.0`):
-- `sqlhouse-catalog`: Persisted Unity Catalog metastore (`metastore.json`), real ACID Delta tables via `delta-rs`, UC Volumes local filesystem backend with strict path-traversal and symlink-escape rejection, local OAuth 2.0 `/oidc/v1/token` HS256 JWT issuer, and hierarchical RBAC evaluator.
-- `sqlhouse-engine`: Apache DataFusion (`55`) + `delta-rs` (`1.1`) + `pipesql-core` (`0.2.2`) SQL execution engine with automatic Databricks Pipe Syntax (`|>`) lowering, safe named parameter binding (`:name` -> DataFusion `$name` `ParamValues`), async statement state machine (`PENDING -> RUNNING -> SUCCEEDED | FAILED | CANCELED`), `wait_timeout`/`on_wait_timeout`, `cancel`, `INLINE` (`JSON_ARRAY`, `CSV`), and HMAC-SHA256 signed `EXTERNAL_LINKS` chunked downloads (`ARROW_STREAM`, `JSON_ARRAY`, `CSV`).
-- `sqlhouse-api`: Wire-compatible Axum REST API covering SQL statements/chunks/cancel, SQL warehouses, Unity Catalog metadata (`catalogs`, `schemas`, `tables`, `volumes`), Volumes FS (`/api/2.0/fs/files/...`, `/api/2.0/fs/directories/...`), `/_sqlhouse/chunks/{token}`, `/healthz`, `/readyz`, and Prometheus `/metrics`.
+- `sqlhouse-catalog`: Persisted Unity Catalog metastore (`metastore.json`), real ACID Delta tables via `delta-rs` (including multi-version `SaveMode::Append`), UC Volumes local filesystem backend with strict path-traversal and symlink-escape rejection, local OAuth 2.0 `/oidc/v1/token` HS256 JWT issuer, and hierarchical RBAC evaluator.
+- `sqlhouse-engine`: Apache DataFusion (`55`) + `delta-rs` (`1.1`) + `pipesql-core` (`0.2.2`) SQL execution engine with automatic Databricks Pipe Syntax (`|>`) lowering, safe named parameter binding (`:name` -> DataFusion `$name` `ParamValues`), RBAC-enforced SQL DDL/DML (`SHOW`, `DESCRIBE`, `CREATE/DROP SCHEMA`, `CREATE/DROP TABLE`, CTAS, `CREATE/DROP VOLUME`, `INSERT INTO`/`OVERWRITE`), race-free `watch` statement state machine, `wait_timeout`/`on_wait_timeout`, `cancel`, configurable chunk sizing, `INLINE` (`JSON_ARRAY`, `CSV`), and HMAC-SHA256 signed `EXTERNAL_LINKS` downloads (`ARROW_STREAM`, `JSON_ARRAY`, `CSV`).
+- `sqlhouse-api`: Wire-compatible Axum REST API, zero-CDN embedded Web Console (`GET /`), and `SqlhouseTestServer` in-process HTTP test harness.
 - `sqlhouse-vcr`: Token-scrubbing HTTP VCR recorder, secret leak scanner, and `--strict-diff` wire-shape conformance replayer.
-- `sqlhoused`: CLI binary (`serve`, `init`, `query`, `vcr-capture`, `vcr-replay`) with exit codes `0`/`1`/`2`/`3`.
+- `sqlhoused`: CLI binary (`serve`, `init`, `query`, `token`, `inspect`, `vcr-capture`, `vcr-replay`) with exit codes `0`/`1`/`2`/`3` and `cargo-binstall` metadata.
 
 ## Live Databricks VCR Capture & Wire-Shape Reconciliation
 - Executed one minimal live capture batch scoped strictly to `workspace.sqlhouse_vcr_capture` on the shared serverless SQL warehouse (never modified or stopped).
@@ -23,19 +23,13 @@ Five MIT-licensed Rust crates (edition 2021, MSRV `1.95.0`):
   2. Returned numeric `error_code: 401` and matching message format on HTTP 401 responses.
 - Re-ran `sqlhoused vcr-replay --fixtures tests/fixtures/live --strict-diff` -> **11/11 clean**.
 
-## Local Verification Gates
-- `cargo fmt --all -- --check`: PASS
-- `cargo clippy --offline --workspace --all-targets -- -D warnings`: PASS
-- `cargo test --offline --workspace` (including `proptest` fuzz suites for volume path sanitization, `:param` binding, and VCR scrubbing, plus integration and strict-diff replay tests): PASS (21/21)
-- `RUSTDOCFLAGS="-D warnings" cargo doc --offline --workspace --no-deps`: PASS
-- `cargo deny --offline check`: PASS (`advisories ok`, `bans ok`, `licenses ok`, `sources ok`)
-- `cargo package --offline --workspace --allow-dirty --no-verify`: PASS (all 5 crates)
-- `sqlhoused vcr-replay --fixtures tests/fixtures/live --strict-diff`: PASS (11/11 cases)
-- `actionlint .github/workflows/*.yml`: PASS
-- Secret leak scan across `tests/fixtures` and `.agent/LAUNCH_REPORT.md`: PASS
+## Packaging, Containers & DX
+- `rust-toolchain.toml`, multi-stage non-root `Dockerfile`, and `docker-compose.yml` (port `8086`, healthcheck on `/healthz`).
+- Examples: `examples/sqlhouse.toml`, `examples/python_sdk_quickstart.py`, `examples/curl_quickstart.sh`.
+- Community & project docs: `README.md`, `ROADMAP.md`, `COMPATIBILITY.md`, `CHANGELOG.md`, `DATABRICKS_CAPTURE.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`.
 
 ## CI Layout
-- `.github/workflows/ci.yml`: Ubuntu `fmt`, `clippy`, `test`, `doc`, MSRV `1.95.0`, `cargo-deny`, offline VCR strict-diff replay, and Python secret leak scan.
+- `.github/workflows/ci.yml`: Ubuntu `fmt`, `clippy`, `test`, `doc`, MSRV `1.95.0`, `cargo-deny`, offline VCR strict-diff replay, and Python secret leak scan (`actions/checkout@v5`).
 - `.github/workflows/macos-advisory.yml`: `schedule` + `workflow_dispatch` only.
-- `.github/workflows/release.yml`: Linux release binary, crates.io publishing on `v*` tags, GitHub Release creation.
+- `.github/workflows/release.yml`: Linux release binary, crates.io publishing on `v*` tags, GHCR container image publishing, GitHub Release creation.
 - `.github/workflows/release-macos.yml`: `workflow_dispatch` only.

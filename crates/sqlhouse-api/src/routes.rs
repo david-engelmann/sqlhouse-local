@@ -16,12 +16,15 @@ use sqlhouse_catalog::{
 };
 use sqlhouse_engine::ExecuteStatementRequest;
 
+use crate::console::web_console;
 use crate::error::ApiError;
 use crate::state::AppState;
 
 /// Build the full wire-compatible Databricks REST router.
 pub fn build_router(state: AppState) -> Router {
     Router::new()
+        // Embedded Web Console
+        .route("/", get(web_console))
         // Observability
         .route("/healthz", get(healthz))
         .route("/readyz", get(readyz))

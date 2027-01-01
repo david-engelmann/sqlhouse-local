@@ -3,20 +3,21 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
-use arrow::array::{RecordBatch, StringArray};
-use arrow::datatypes::{DataType, Field, Schema};
+use arrow::array::RecordBatch;
+use arrow::datatypes::Schema;
 use datafusion::catalog::{CatalogProvider, MemoryCatalogProvider, MemorySchemaProvider};
 use datafusion::common::TableReference;
 use datafusion::execution::context::SessionContext;
 use datafusion::logical_expr::LogicalPlan;
 use datafusion::prelude::SessionConfig;
 use serde::{Deserialize, Serialize};
-use tokio::sync::{RwLock, Semaphore};
+use tokio::sync::{watch, RwLock, Semaphore};
 use tokio_util::sync::CancellationToken;
 
 use sqlhouse_catalog::{AuthManager, CatalogStore, Principal, Privilege};
 
 use crate::chunks::ChunkStore;
+use crate::ddl::try_execute_ddl_dml;
 use crate::error::{EngineError, ServiceError};
 use crate::format::{
     arrow_schema_to_manifest, batches_to_arrow_stream, batches_to_csv, batches_to_json_array,
@@ -160,7 +161,7 @@ struct StatementRecord {
     owner: String,
     response: StatementResponse,
     cancel_token: CancellationToken,
-    done_notify: Arc<tokio::sync::Notify>,
+    done_tx: watch::Sender<bool>,
 }
 
 /// Local SQL execution engine backed by Apache DataFusion, `delta-rs`, and `pipesql-core`.
@@ -202,6 +203,12 @@ impl SqlEngine {
 
     pub fn chunks(&self) -> &ChunkStore {
         &self.chunks
+    }
+
+    /// Override the maximum number of rows per `EXTERNAL_LINKS` chunk.
+    pub fn with_chunk_rows(mut self, chunk_rows: usize) -> Self {
+        self.chunk_rows = chunk_rows.max(1);
+        self
     }
 
     /// Execute a SQL statement asynchronously with `wait_timeout` and `on_wait_timeout` support.
@@ -272,7 +279,7 @@ impl SqlEngine {
 
         let statement_id = uuid::Uuid::new_v4().to_string();
         let cancel_token = CancellationToken::new();
-        let done_notify = Arc::new(tokio::sync::Notify::new());
+        let (done_tx, mut done_rx) = watch::channel(false);
 
         let initial = StatementResponse {
             statement_id: statement_id.clone(),
@@ -289,7 +296,7 @@ impl SqlEngine {
             owner: principal.client_id.clone(),
             response: initial.clone(),
             cancel_token: cancel_token.clone(),
-            done_notify: done_notify.clone(),
+            done_tx: done_tx.clone(),
         })
         .await;
         self.metrics
@@ -300,14 +307,17 @@ impl SqlEngine {
         let principal_owned = principal.clone();
         let stmt_id_task = statement_id.clone();
         let cancel_task = cancel_token.clone();
-        let notify_task = done_notify.clone();
+        let done_task = done_tx.clone();
 
         tokio::spawn(async move {
             let permit = match engine.semaphore.clone().try_acquire_owned() {
                 Ok(p) => p,
                 Err(_) => match engine.semaphore.clone().acquire_owned().await {
                     Ok(p) => p,
-                    Err(_) => return,
+                    Err(_) => {
+                        let _ = done_task.send(true);
+                        return;
+                    }
                 },
             };
 
@@ -326,7 +336,7 @@ impl SqlEngine {
                     .metrics
                     .statements_canceled
                     .fetch_add(1, Ordering::Relaxed);
-                notify_task.notify_waiters();
+                let _ = done_task.send(true);
                 return;
             }
 
@@ -411,15 +421,17 @@ impl SqlEngine {
                     }
                 }
             }
-            notify_task.notify_waiters();
+            let _ = done_task.send(true);
         });
 
         if wait_timeout.is_zero() {
             return self.get_statement_unchecked(&statement_id).await;
         }
 
-        let waited = tokio::time::timeout(wait_timeout, done_notify.notified()).await;
-        if waited.is_err() && on_wait_timeout == "CANCEL" {
+        let waited = tokio::time::timeout(wait_timeout, done_rx.wait_for(|done| *done))
+            .await
+            .is_ok();
+        if !waited && on_wait_timeout == "CANCEL" {
             let _ = self.cancel_statement(principal, &statement_id).await;
         }
 
@@ -537,9 +549,9 @@ impl SqlEngine {
                     error: None,
                 };
             }
-            rec.done_notify.clone()
+            rec.done_tx.clone()
         };
-        rec.notify_waiters();
+        let _ = rec.send(true);
         Ok(())
     }
 
@@ -559,10 +571,22 @@ impl SqlEngine {
             return Err(EngineError::syntax("SQL statement must not be empty"));
         }
 
-        // Fast-path metadata SHOW commands with RBAC filtering.
-        if let Some(batch) = self
-            .try_handle_show(trimmed, default_catalog, default_schema, principal)
-            .await?
+        // Build DataFusion SessionContext populated with real Delta tables from CatalogStore.
+        let all_tables = self.catalog.list_all_tables().await;
+        let ctx = self
+            .build_session_context(default_catalog, default_schema, &all_tables)
+            .await?;
+
+        // Fast-path metadata (SHOW/DESCRIBE), DDL (CREATE/DROP), and DML (INSERT) with RBAC.
+        if let Some(batch) = try_execute_ddl_dml(
+            &self.catalog,
+            &ctx,
+            trimmed,
+            default_catalog,
+            default_schema,
+            principal,
+        )
+        .await?
         {
             return self
                 .package_results(
@@ -579,7 +603,6 @@ impl SqlEngine {
 
         // Collect table column schemas for Pipe SQL PIVOT lowering.
         let mut schemas_map = BTreeMap::new();
-        let all_tables = self.catalog.list_all_tables().await;
         for t in &all_tables {
             let cols: Vec<String> = t.columns.iter().map(|c| c.name.clone()).collect();
             schemas_map.insert(t.name.clone(), cols.clone());
@@ -596,11 +619,6 @@ impl SqlEngine {
 
         // Bind named parameters (`:name` -> `$name`).
         let (bound_sql, param_values) = bind_parameters(&sql_after_pipe, &req.parameters)?;
-
-        // Build DataFusion SessionContext populated with real Delta tables from CatalogStore.
-        let ctx = self
-            .build_session_context(default_catalog, default_schema, &all_tables)
-            .await?;
 
         let df = ctx
             .sql(&bound_sql)
@@ -685,81 +703,6 @@ impl SqlEngine {
         }
 
         Ok(ctx)
-    }
-
-    async fn try_handle_show(
-        &self,
-        sql: &str,
-        default_catalog: &str,
-        default_schema: &str,
-        principal: &Principal,
-    ) -> Result<Option<RecordBatch>, EngineError> {
-        let upper = sql.to_ascii_uppercase();
-        if upper == "SHOW CATALOGS" {
-            let names: Vec<String> = self
-                .catalog
-                .list_catalogs()
-                .await
-                .into_iter()
-                .filter(|c| AuthManager::has_privilege(principal, Privilege::UseCatalog, &c.name))
-                .map(|c| c.name)
-                .collect();
-            let schema = Arc::new(Schema::new(vec![Field::new(
-                "catalog",
-                DataType::Utf8,
-                false,
-            )]));
-            let batch = RecordBatch::try_new(schema, vec![Arc::new(StringArray::from(names))])
-                .map_err(|e| EngineError::Execution(e.to_string()))?;
-            return Ok(Some(batch));
-        }
-        if upper == "SHOW SCHEMAS" || upper.starts_with("SHOW SCHEMAS IN ") {
-            let cat = if upper.starts_with("SHOW SCHEMAS IN ") {
-                sql[16..].trim().trim_matches('`').to_string()
-            } else {
-                default_catalog.to_string()
-            };
-            let names: Vec<String> = self
-                .catalog
-                .list_schemas(&cat)
-                .await?
-                .into_iter()
-                .filter(|s| {
-                    AuthManager::has_privilege(principal, Privilege::UseSchema, &s.full_name)
-                })
-                .map(|s| s.name)
-                .collect();
-            let schema = Arc::new(Schema::new(vec![Field::new(
-                "databaseName",
-                DataType::Utf8,
-                false,
-            )]));
-            let batch = RecordBatch::try_new(schema, vec![Arc::new(StringArray::from(names))])
-                .map_err(|e| EngineError::Execution(e.to_string()))?;
-            return Ok(Some(batch));
-        }
-        if upper == "SHOW TABLES" {
-            let tables = self
-                .catalog
-                .list_tables(default_catalog, default_schema)
-                .await?;
-            let schema_col: Vec<String> = tables.iter().map(|t| t.schema_name.clone()).collect();
-            let name_col: Vec<String> = tables.iter().map(|t| t.name.clone()).collect();
-            let schema = Arc::new(Schema::new(vec![
-                Field::new("database", DataType::Utf8, false),
-                Field::new("tableName", DataType::Utf8, false),
-            ]));
-            let batch = RecordBatch::try_new(
-                schema,
-                vec![
-                    Arc::new(StringArray::from(schema_col)),
-                    Arc::new(StringArray::from(name_col)),
-                ],
-            )
-            .map_err(|e| EngineError::Execution(e.to_string()))?;
-            return Ok(Some(batch));
-        }
-        Ok(None)
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -948,7 +891,7 @@ impl SqlEngine {
     }
 }
 
-fn enforce_plan_rbac(
+pub(crate) fn enforce_plan_rbac(
     plan: &LogicalPlan,
     principal: &Principal,
     default_catalog: &str,
@@ -1053,7 +996,7 @@ fn parse_wait_timeout(raw: Option<&str>) -> Result<Duration, EngineError> {
     Ok(Duration::from_secs(secs))
 }
 
-fn map_datafusion_error(msg: &str) -> EngineError {
+pub(crate) fn map_datafusion_error(msg: &str) -> EngineError {
     if msg.contains("SQL error:") || msg.contains("ParserError") {
         EngineError::syntax(msg)
     } else if msg.contains("not found") && msg.contains("table") {

@@ -2,6 +2,7 @@
 //! with async state machine, named parameter binding, and signed `EXTERNAL_LINKS` chunks.
 
 pub mod chunks;
+pub mod ddl;
 pub mod engine;
 pub mod error;
 pub mod format;

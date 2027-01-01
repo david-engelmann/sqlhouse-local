@@ -13,6 +13,11 @@ homepage.workspace = true
 repository.workspace = true
 authors.workspace = true
 
+[package.metadata.binstall]
+pkg-url = "{ repo }/releases/download/v{ version }/sqlhoused-v{ version }-{ target }.tar.gz"
+bin-dir = "sqlhoused"
+pkg-fmt = "tgz"
+
 [[bin]]
 name = "sqlhoused"
 path = "src/main.rs"
