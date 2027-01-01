@@ -1,0 +1,42 @@
+[package]
+name = "sqlhouse-engine"
+description = "Apache DataFusion, delta-rs, and pipesql-core SQL Statement Execution engine with async state machine and signed EXTERNAL_LINKS chunks for sqlhouse-local"
+readme = "README.md"
+documentation = "https://docs.rs/sqlhouse-engine"
+keywords = ["databricks", "datafusion", "delta", "pipe-sql", "sql"]
+categories = ["database", "compilers"]
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+homepage.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+sqlhouse-catalog.workspace = true
+arrow.workspace = true
+base64.workspace = true
+bytes.workspace = true
+chrono.workspace = true
+datafusion.workspace = true
+deltalake.workspace = true
+futures.workspace = true
+hex.workspace = true
+hmac.workspace = true
+pipesql-core.workspace = true
+rand.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+subtle.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+tracing.workspace = true
+url.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+tempfile.workspace = true

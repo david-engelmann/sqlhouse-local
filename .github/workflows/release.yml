@@ -1,0 +1,97 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  build-linux:
+    name: Build sqlhoused (x86_64-unknown-linux-gnu)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install system dependencies
+        run: sudo apt-get update && sudo apt-get install -y cmake pkg-config
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-unknown-linux-gnu
+      - uses: Swatinem/rust-cache@v2
+      - name: Build release binary
+        run: cargo build --release --locked --target x86_64-unknown-linux-gnu --bin sqlhoused
+      - name: Package release archive
+        run: |
+          mkdir -p dist
+          ARCHIVE="sqlhoused-${GITHUB_REF_NAME}-x86_64-unknown-linux-gnu.tar.gz"
+          cp "target/x86_64-unknown-linux-gnu/release/sqlhoused" sqlhoused
+          tar -czf "dist/${ARCHIVE}" sqlhoused LICENSE README.md
+          shasum -a 256 "dist/${ARCHIVE}" > "dist/${ARCHIVE}.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-release-artifact
+          path: dist/*
+
+  publish-crates:
+    name: Publish Workspace Crates to crates.io
+    needs: [build-linux]
+    runs-on: ubuntu-latest
+    environment: crates-io
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install system dependencies
+        run: sudo apt-get update && sudo apt-get install -y cmake pkg-config
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Authenticate with crates.io (OIDC Trusted Publishing)
+        id: auth
+        if: ${{ vars.CRATES_IO_BOOTSTRAP != 'true' }}
+        uses: rust-lang/crates-io-auth-action@v1
+      - name: Publish workspace crates
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token || secrets.CRATES_IO_BOOTSTRAP_TOKEN }}
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          CRATES=(sqlhouse-catalog sqlhouse-engine sqlhouse-api sqlhouse-vcr sqlhoused)
+          MISSING=()
+          for crate in "${CRATES[@]}"; do
+            if curl -sf -A "sqlhouse-local-release-ci" "https://crates.io/api/v1/crates/${crate}/${VERSION}" >/dev/null; then
+              echo "Already published: ${crate}@${VERSION}"
+            else
+              MISSING+=("${crate}")
+            fi
+          done
+          if [ "${#MISSING[@]}" -eq 0 ]; then
+            echo "All workspace crates already published for v${VERSION}"
+          elif [ "${#MISSING[@]}" -eq "${#CRATES[@]}" ]; then
+            cargo publish --workspace --locked
+          else
+            for crate in "${MISSING[@]}"; do
+              cargo publish -p "${crate}" --locked
+            done
+          fi
+
+  publish-release:
+    name: Create GitHub Release (Linux)
+    needs: [build-linux]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux-release-artifact
+          path: artifacts
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: artifacts/*
+          generate_release_notes: true

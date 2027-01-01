@@ -1,0 +1,39 @@
+[package]
+name = "sqlhoused"
+description = "Local Databricks SQL Statement Execution API and Unity Catalog Volumes daemon powered by DataFusion, delta-rs, and pipesql-core"
+readme = "README.md"
+documentation = "https://docs.rs/sqlhoused"
+keywords = ["databricks", "sql-warehouse", "datafusion", "delta", "local"]
+categories = ["command-line-utilities", "database"]
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+homepage.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[[bin]]
+name = "sqlhoused"
+path = "src/main.rs"
+
+[dependencies]
+sqlhouse-api.workspace = true
+sqlhouse-catalog.workspace = true
+sqlhouse-engine.workspace = true
+sqlhouse-vcr.workspace = true
+arrow.workspace = true
+axum.workspace = true
+chrono.workspace = true
+clap.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+toml.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

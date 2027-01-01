@@ -1,0 +1,59 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/sqlhouse-catalog",
+    "crates/sqlhouse-engine",
+    "crates/sqlhouse-api",
+    "crates/sqlhouse-vcr",
+    "crates/sqlhoused",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.95.0"
+license = "MIT"
+homepage = "https://localhouse.dev"
+repository = "https://github.com/david-engelmann/sqlhouse-local"
+authors = ["David Engelmann"]
+
+[workspace.dependencies]
+sqlhouse-catalog = { path = "crates/sqlhouse-catalog", version = "0.1.0" }
+sqlhouse-engine = { path = "crates/sqlhouse-engine", version = "0.1.0" }
+sqlhouse-api = { path = "crates/sqlhouse-api", version = "0.1.0" }
+sqlhouse-vcr = { path = "crates/sqlhouse-vcr", version = "0.1.0" }
+
+thiserror = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serde_urlencoded = "0.7"
+toml = "1"
+clap = { version = "4", features = ["derive", "env"] }
+tokio = { version = "1", features = ["full"] }
+tokio-util = { version = "0.7", features = ["io"] }
+futures = "0.3"
+bytes = "1"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+axum = "0.8"
+tower = "0.5"
+tower-http = { version = "0.6", features = ["trace"] }
+http = "1"
+arrow = { version = "59", features = ["json", "ipc", "csv"] }
+datafusion = "55"
+deltalake = { version = "1.1", features = ["datafusion", "rustls"] }
+pipesql-core = "0.2.2"
+jsonwebtoken = "9"
+hmac = "0.12"
+sha2 = "0.10"
+hex = "0.4"
+base64 = "0.22"
+subtle = "2.6"
+regex = "1"
+chrono = { version = "0.4", features = ["serde"] }
+url = "2"
+uuid = { version = "1", features = ["v4"] }
+rand = "0.8"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+tempfile = "3"
+proptest = "1"

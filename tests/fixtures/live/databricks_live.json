@@ -1,0 +1,478 @@
+{
+  "schema_version": 1,
+  "source": "live-databricks",
+  "captured_date": "2027-01-01",
+  "cases": [
+    {
+      "name": "sql_inline_json",
+      "description": "INLINE JSON_ARRAY SELECT against Delta fixture table",
+      "request": {
+        "method": "POST",
+        "path": "/api/2.0/sql/statements",
+        "headers": {},
+        "body": {
+          "catalog": "workspace",
+          "disposition": "INLINE",
+          "format": "JSON_ARRAY",
+          "schema": "sqlhouse_vcr_capture",
+          "statement": "SELECT id, name, score FROM workspace.sqlhouse_vcr_capture.events ORDER BY id",
+          "wait_timeout": "30s",
+          "warehouse_id": "<WAREHOUSE_ID>"
+        },
+        "expect_unauthenticated": false
+      },
+      "response": {
+        "status": 200,
+        "headers": {},
+        "body": {
+          "manifest": {
+            "chunks": [
+              {
+                "chunk_index": 0,
+                "row_count": 3,
+                "row_offset": 0
+              }
+            ],
+            "format": "JSON_ARRAY",
+            "schema": {
+              "column_count": 3,
+              "columns": [
+                {
+                  "name": "id",
+                  "position": 0,
+                  "type_name": "LONG",
+                  "type_text": "BIGINT"
+                },
+                {
+                  "name": "name",
+                  "position": 1,
+                  "type_name": "STRING",
+                  "type_text": "STRING"
+                },
+                {
+                  "name": "score",
+                  "position": 2,
+                  "type_name": "DOUBLE",
+                  "type_text": "DOUBLE"
+                }
+              ]
+            },
+            "total_chunk_count": 1,
+            "total_row_count": 3,
+            "truncated": false
+          },
+          "result": {
+            "chunk_index": 0,
+            "data_array": [
+              [
+                "1",
+                "alpha",
+                "10.5"
+              ],
+              [
+                "2",
+                "beta",
+                "20.0"
+              ],
+              [
+                "3",
+                "gamma",
+                "30.25"
+              ]
+            ],
+            "row_count": 3,
+            "row_offset": 0
+          },
+          "statement_id": "01f205f0-e55d-1a79-abc1-524286830d1d",
+          "status": {
+            "state": "SUCCEEDED"
+          }
+        }
+      }
+    },
+    {
+      "name": "sql_external_links_arrow",
+      "description": "EXTERNAL_LINKS ARROW_STREAM manifest shape",
+      "request": {
+        "method": "POST",
+        "path": "/api/2.0/sql/statements",
+        "headers": {},
+        "body": {
+          "catalog": "workspace",
+          "disposition": "EXTERNAL_LINKS",
+          "format": "ARROW_STREAM",
+          "schema": "sqlhouse_vcr_capture",
+          "statement": "SELECT id, name, score FROM workspace.sqlhouse_vcr_capture.events ORDER BY id",
+          "wait_timeout": "30s",
+          "warehouse_id": "<WAREHOUSE_ID>"
+        },
+        "expect_unauthenticated": false
+      },
+      "response": {
+        "status": 200,
+        "headers": {},
+        "body": {
+          "manifest": {
+            "chunks": [
+              {
+                "byte_count": 640,
+                "chunk_index": 0,
+                "row_count": 3,
+                "row_offset": 0
+              }
+            ],
+            "format": "ARROW_STREAM",
+            "schema": {
+              "column_count": 3,
+              "columns": [
+                {
+                  "name": "id",
+                  "position": 0,
+                  "type_name": "LONG",
+                  "type_text": "BIGINT"
+                },
+                {
+                  "name": "name",
+                  "position": 1,
+                  "type_name": "STRING",
+                  "type_text": "STRING"
+                },
+                {
+                  "name": "score",
+                  "position": 2,
+                  "type_name": "DOUBLE",
+                  "type_text": "DOUBLE"
+                }
+              ]
+            },
+            "total_byte_count": 640,
+            "total_chunk_count": 1,
+            "total_row_count": 3,
+            "truncated": false
+          },
+          "result": {
+            "external_links": [
+              {
+                "byte_count": 640,
+                "chunk_index": 0,
+                "expiration": "2027-01-01T14:52:41.925Z",
+                "external_link": "https://presigned.redacted.invalid/chunk/redacted?redacted=1",
+                "row_count": 3,
+                "row_offset": 0
+              }
+            ]
+          },
+          "statement_id": "01f205f0-e61e-1089-8b16-6997d7564471",
+          "status": {
+            "state": "SUCCEEDED"
+          }
+        }
+      }
+    },
+    {
+      "name": "sql_parameterized",
+      "description": "Named :param query binding",
+      "request": {
+        "method": "POST",
+        "path": "/api/2.0/sql/statements",
+        "headers": {},
+        "body": {
+          "catalog": "workspace",
+          "disposition": "INLINE",
+          "format": "JSON_ARRAY",
+          "parameters": [
+            {
+              "name": "target",
+              "type": "STRING",
+              "value": "alpha"
+            }
+          ],
+          "schema": "sqlhouse_vcr_capture",
+          "statement": "SELECT id, name FROM workspace.sqlhouse_vcr_capture.events WHERE name = :target",
+          "wait_timeout": "30s",
+          "warehouse_id": "<WAREHOUSE_ID>"
+        },
+        "expect_unauthenticated": false
+      },
+      "response": {
+        "status": 200,
+        "headers": {},
+        "body": {
+          "manifest": {
+            "chunks": [
+              {
+                "chunk_index": 0,
+                "row_count": 1,
+                "row_offset": 0
+              }
+            ],
+            "format": "JSON_ARRAY",
+            "schema": {
+              "column_count": 2,
+              "columns": [
+                {
+                  "name": "id",
+                  "position": 0,
+                  "type_name": "LONG",
+                  "type_text": "BIGINT"
+                },
+                {
+                  "name": "name",
+                  "position": 1,
+                  "type_name": "STRING",
+                  "type_text": "STRING"
+                }
+              ]
+            },
+            "total_chunk_count": 1,
+            "total_row_count": 1,
+            "truncated": false
+          },
+          "result": {
+            "chunk_index": 0,
+            "data_array": [
+              [
+                "1",
+                "alpha"
+              ]
+            ],
+            "row_count": 1,
+            "row_offset": 0
+          },
+          "statement_id": "01f205f0-e69e-1944-b5b0-3f2a2d8e5a05",
+          "status": {
+            "state": "SUCCEEDED"
+          }
+        }
+      }
+    },
+    {
+      "name": "sql_pipe_syntax",
+      "description": "Databricks SQL Pipe Syntax (|>) execution",
+      "request": {
+        "method": "POST",
+        "path": "/api/2.0/sql/statements",
+        "headers": {},
+        "body": {
+          "catalog": "workspace",
+          "disposition": "INLINE",
+          "format": "JSON_ARRAY",
+          "schema": "sqlhouse_vcr_capture",
+          "statement": "FROM workspace.sqlhouse_vcr_capture.events |> WHERE id >= 2 |> SELECT id, name |> ORDER BY id",
+          "wait_timeout": "30s",
+          "warehouse_id": "<WAREHOUSE_ID>"
+        },
+        "expect_unauthenticated": false
+      },
+      "response": {
+        "status": 200,
+        "headers": {},
+        "body": {
+          "manifest": {
+            "chunks": [
+              {
+                "chunk_index": 0,
+                "row_count": 2,
+                "row_offset": 0
+              }
+            ],
+            "format": "JSON_ARRAY",
+            "schema": {
+              "column_count": 2,
+              "columns": [
+                {
+                  "name": "id",
+                  "position": 0,
+                  "type_name": "LONG",
+                  "type_text": "BIGINT"
+                },
+                {
+                  "name": "name",
+                  "position": 1,
+                  "type_name": "STRING",
+                  "type_text": "STRING"
+                }
+              ]
+            },
+            "total_chunk_count": 1,
+            "total_row_count": 2,
+            "truncated": false
+          },
+          "result": {
+            "chunk_index": 0,
+            "data_array": [
+              [
+                "2",
+                "beta"
+              ],
+              [
+                "3",
+                "gamma"
+              ]
+            ],
+            "row_count": 2,
+            "row_offset": 0
+          },
+          "statement_id": "01f205f0-e741-1806-98e9-fffbb65cc2c8",
+          "status": {
+            "state": "SUCCEEDED"
+          }
+        }
+      }
+    },
+    {
+      "name": "sql_parse_syntax_error",
+      "description": "Invalid SQL syntax returning PARSE_SYNTAX_ERROR / 42601",
+      "request": {
+        "method": "POST",
+        "path": "/api/2.0/sql/statements",
+        "headers": {},
+        "body": {
+          "catalog": "workspace",
+          "disposition": "INLINE",
+          "format": "JSON_ARRAY",
+          "schema": "sqlhouse_vcr_capture",
+          "statement": "SELECT * FROM (",
+          "wait_timeout": "30s",
+          "warehouse_id": "<WAREHOUSE_ID>"
+        },
+        "expect_unauthenticated": false
+      },
+      "response": {
+        "status": 200,
+        "headers": {},
+        "body": {
+          "statement_id": "01f205f0-e7c7-1cda-85d0-67df2484621d",
+          "status": {
+            "error": {
+              "error_code": "BAD_REQUEST",
+              "message": "\n[PARSE_SYNTAX_ERROR] Syntax error at or near end of input. SQLSTATE: 42601 (line 1, pos 15)\n\n== SQL ==\nSELECT * FROM (\n---------------^^^\n"
+            },
+            "sql_state": "42601",
+            "state": "FAILED"
+          }
+        }
+      }
+    },
+    {
+      "name": "sql_statement_not_found",
+      "description": "GET unknown statement returns 404",
+      "request": {
+        "method": "GET",
+        "path": "/api/2.0/sql/statements/00000000-0000-0000-0000-000000000000",
+        "headers": {},
+        "expect_unauthenticated": false
+      },
+      "response": {
+        "status": 404,
+        "headers": {},
+        "body": {
+          "details": [
+            {
+              "@type": "type.googleapis.com/google.rpc.ResourceInfo",
+              "description": "does not exist",
+              "owner": "<PRINCIPAL>",
+              "resource_name": "00000000-0000-0000-0000-000000000000",
+              "resource_type": "statement"
+            },
+            {
+              "@type": "type.googleapis.com/google.rpc.RequestInfo",
+              "request_id": "a3604eb6-02fc-4c49-be49-1993190d58c6",
+              "serving_data": ""
+            }
+          ],
+          "error_code": "NOT_FOUND",
+          "message": "The statement 00000000-0000-0000-0000-000000000000 was not found."
+        }
+      }
+    },
+    {
+      "name": "sql_unauthenticated",
+      "description": "Bad bearer token returns 401",
+      "request": {
+        "method": "GET",
+        "path": "/api/2.0/sql/warehouses",
+        "headers": {},
+        "expect_unauthenticated": true
+      },
+      "response": {
+        "status": 401,
+        "headers": {},
+        "body": {
+          "error_code": 401,
+          "message": "Credential was not sent or was of an unsupported type for this API. [ReqId: 01a627ee-cef1-4fab-a26a-36b178482233]"
+        },
+        "body_text": "{\"error_code\":401,\"message\":\"Credential was not sent or was of an unsupported type for this API. [ReqId: 01a627ee-cef1-4fab-a26a-36b178482233]\"}"
+      }
+    },
+    {
+      "name": "volume_put_file",
+      "description": "PUT file into Unity Catalog Volume",
+      "request": {
+        "method": "PUT",
+        "path": "/api/2.0/fs/files/Volumes/workspace/sqlhouse_vcr_capture/sample_vol/hello.txt?overwrite=true",
+        "headers": {},
+        "body_text": "hello-vcr",
+        "expect_unauthenticated": false
+      },
+      "response": {
+        "status": 204,
+        "headers": {}
+      }
+    },
+    {
+      "name": "volume_get_file",
+      "description": "GET file from Unity Catalog Volume",
+      "request": {
+        "method": "GET",
+        "path": "/api/2.0/fs/files/Volumes/workspace/sqlhouse_vcr_capture/sample_vol/hello.txt",
+        "headers": {},
+        "expect_unauthenticated": false
+      },
+      "response": {
+        "status": 200,
+        "headers": {},
+        "body_text": "hello-vcr"
+      }
+    },
+    {
+      "name": "volume_list_dir",
+      "description": "GET directory listing for Unity Catalog Volume",
+      "request": {
+        "method": "GET",
+        "path": "/api/2.0/fs/directories/Volumes/workspace/sqlhouse_vcr_capture/sample_vol/",
+        "headers": {},
+        "expect_unauthenticated": false
+      },
+      "response": {
+        "status": 200,
+        "headers": {},
+        "body": {
+          "contents": [
+            {
+              "file_size": 9,
+              "is_directory": false,
+              "last_modified": 1798814265000,
+              "name": "hello.txt",
+              "path": "/Volumes/workspace/sqlhouse_vcr_capture/sample_vol/hello.txt"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "volume_delete_file",
+      "description": "DELETE file from Unity Catalog Volume",
+      "request": {
+        "method": "DELETE",
+        "path": "/api/2.0/fs/files/Volumes/workspace/sqlhouse_vcr_capture/sample_vol/hello.txt",
+        "headers": {},
+        "expect_unauthenticated": false
+      },
+      "response": {
+        "status": 204,
+        "headers": {}
+      }
+    }
+  ]
+}
