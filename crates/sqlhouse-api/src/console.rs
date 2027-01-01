@@ -36,6 +36,7 @@ const CONSOLE_HTML: &str = r##"<!DOCTYPE html>
     font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Inter, sans-serif;
     line-height: 1.45;
     min-height: 100vh;
+    overflow-x: hidden;
   }
   header {
     display: flex;
@@ -78,15 +79,16 @@ const CONSOLE_HTML: &str = r##"<!DOCTYPE html>
   .badge.err { color: var(--err); border-color: rgba(248, 113, 113, 0.35); }
   main {
     display: grid;
-    grid-template-columns: 310px 1fr;
+    grid-template-columns: 310px minmax(0, 1fr);
     gap: 16px;
     padding: 18px 22px 32px;
     max-width: 1440px;
     margin: 0 auto;
   }
-  @media (max-width: 920px) { main { grid-template-columns: 1fr; } }
-  .col { display: grid; gap: 16px; align-content: start; }
+  @media (max-width: 920px) { main { grid-template-columns: minmax(0, 1fr); } }
+  .col { display: grid; gap: 16px; align-content: start; min-width: 0; }
   section {
+    min-width: 0;
     background: var(--panel);
     border: 1px solid var(--border);
     border-radius: 12px;
@@ -166,7 +168,7 @@ const CONSOLE_HTML: &str = r##"<!DOCTYPE html>
   }
   .status.ok { color: var(--ok); border-color: rgba(52, 211, 153, 0.35); }
   .status.err { color: var(--err); border-color: rgba(248, 113, 113, 0.35); }
-  .table-wrap { overflow-x: auto; margin-top: 10px; border: 1px solid var(--border); border-radius: 8px; }
+  .table-wrap { max-width: 100%; overflow-x: auto; margin-top: 10px; border: 1px solid var(--border); border-radius: 8px; }
   table { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 12px; }
   th, td {
     border-bottom: 1px solid rgba(255, 255, 255, 0.06);

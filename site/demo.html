@@ -28,7 +28,7 @@
     body {
       background: var(--bg); color: var(--text);
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Inter, sans-serif;
-      line-height: 1.45; min-height: 100vh;
+      line-height: 1.45; min-height: 100vh; overflow-x: hidden;
     }
     code, pre, .mono { font-family: "SF Mono", ui-monospace, Menlo, monospace; }
 
@@ -71,17 +71,17 @@
 
     main { max-width: 1420px; margin: 0 auto; padding: 18px 22px 36px; display: grid; gap: 16px; }
 
-    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 11px; }
-    .kpi { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 13px 15px; }
+    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 11px; }
+    .kpi { min-width: 0; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 13px 15px; }
     .kpi-l { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
     .kpi-v { font-size: 1.65rem; font-weight: 800; margin-top: 3px; font-variant-numeric: tabular-nums; }
     .kpi-v.t { color: var(--ok); }
     .kpi-v.o { color: #fdba74; }
 
-    .grid { display: grid; grid-template-columns: 320px 1fr; gap: 16px; }
-    @media (max-width: 960px) { .grid { grid-template-columns: 1fr; } }
+    .grid { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 16px; }
+    @media (max-width: 960px) { .grid { grid-template-columns: minmax(0, 1fr); } }
 
-    .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+    .panel { min-width: 0; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
     .panel h2 {
       font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.08em;
       color: var(--muted); margin-bottom: 10px;
@@ -126,14 +126,16 @@
     .status-line.ok { color: var(--ok); border-color: rgba(52, 211, 153, 0.35); }
     .status-line.err { color: var(--err); border-color: rgba(248, 113, 113, 0.35); }
 
-    .split { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 10px; }
-    @media (max-width: 820px) { .split { grid-template-columns: 1fr; } }
+    .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; margin-top: 10px; }
+    .split > div { min-width: 0; }
+    @media (max-width: 820px) { .split { grid-template-columns: minmax(0, 1fr); } }
 
     pre.box {
+      max-width: 100%;
       background: var(--code); border: 1px solid var(--border); border-radius: 8px;
       padding: 12px; font-size: 0.76rem; line-height: 1.5; overflow: auto; max-height: 290px; color: #e4e4e7;
     }
-    .table-wrap { overflow-x: auto; margin-top: 8px; border: 1px solid var(--border); border-radius: 8px; }
+    .table-wrap { max-width: 100%; overflow-x: auto; margin-top: 8px; border: 1px solid var(--border); border-radius: 8px; }
     table { width: 100%; border-collapse: collapse; font-family: "SF Mono", Menlo, monospace; font-size: 0.78rem; }
     th, td { padding: 7px 10px; border-bottom: 1px solid rgba(255,255,255,0.06); text-align: left; }
     th { background: var(--code); color: var(--muted); }
@@ -368,7 +370,7 @@
         showResponse(401, false, "Numeric error_code: 401 (matches live Databricks)", {
           error_code: 401,
           message: `Credential was not sent or was of an unsupported type for this API. [ReqId: ${reqId()}]`
-        }, null, null, null);
+        }, null, null, "-- blocked before SQL compilation (HTTP 401 UNAUTHENTICATED)");
         return false;
       }
       if (p === "guest" || (p === "reader" && (required === "MODIFY" || required === "WRITE_VOLUME"))) {
@@ -377,7 +379,7 @@
           error_code: "PERMISSION_DENIED",
           message: `User does not have ${required} on requested securable.`,
           request_id: reqId()
-        }, null, null, null);
+        }, null, null, "-- blocked before SQL compilation (HTTP 403 PERMISSION_DENIED)");
         return false;
       }
       return true;
