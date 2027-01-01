@@ -1,0 +1,144 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 480" width="1120" height="480" role="img" aria-label="sqlhouse-local architecture diagram">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0b0c10"/>
+      <stop offset="100%" stop-color="#09090b"/>
+    </linearGradient>
+    <linearGradient id="orangeGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f97316" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#f97316" stop-opacity="0.06"/>
+    </linearGradient>
+    <linearGradient id="tealGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#10b981" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#10b981" stop-opacity="0.06"/>
+    </linearGradient>
+    <radialGradient id="glowO" cx="25%" cy="18%" r="48%">
+      <stop offset="0%" stop-color="#f97316" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#f97316" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowT" cx="78%" cy="76%" r="48%">
+      <stop offset="0%" stop-color="#10b981" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#10b981" stop-opacity="0"/>
+    </radialGradient>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 8 5 L 0 9 z" fill="#71717a"/>
+    </marker>
+    <marker id="arrowO" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 8 5 L 0 9 z" fill="#f97316"/>
+    </marker>
+    <marker id="arrowT" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 8 5 L 0 9 z" fill="#10b981"/>
+    </marker>
+    <style>
+      .t { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif; fill: #fafafa; }
+      .m { font-family: "SF Mono", ui-monospace, Menlo, monospace; fill: #a1a1aa; }
+      .tag { font-family: "SF Mono", ui-monospace, Menlo, monospace; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; }
+    </style>
+  </defs>
+
+  <rect width="1120" height="480" rx="16" fill="url(#bg)"/>
+  <rect width="1120" height="480" rx="16" fill="url(#glowO)"/>
+  <rect width="1120" height="480" rx="16" fill="url(#glowT)"/>
+  <rect x="1" y="1" width="1118" height="478" rx="15" fill="none" stroke="rgba(255,255,255,0.09)" stroke-width="1"/>
+
+  <!-- Column headers -->
+  <text x="115" y="42" text-anchor="middle" class="tag" fill="#71717a">CLIENTS</text>
+  <text x="360" y="42" text-anchor="middle" class="tag" fill="#f97316">SQLHOUSE-API (AXUM)</text>
+  <text x="645" y="42" text-anchor="middle" class="tag" fill="#fafafa">SQLHOUSE-ENGINE</text>
+  <text x="950" y="42" text-anchor="middle" class="tag" fill="#10b981">SQLHOUSE-CATALOG</text>
+
+  <!-- Clients column -->
+  <g>
+    <rect x="36" y="72" width="158" height="58" rx="10" fill="#121318" stroke="rgba(255,255,255,0.12)"/>
+    <text x="115" y="98" text-anchor="middle" class="t" font-size="14" font-weight="700">databricks-sdk</text>
+    <text x="115" y="116" text-anchor="middle" class="m" font-size="11">Python / REST / SQL</text>
+
+    <rect x="36" y="148" width="158" height="58" rx="10" fill="#121318" stroke="rgba(255,255,255,0.12)"/>
+    <text x="115" y="174" text-anchor="middle" class="t" font-size="14" font-weight="700">curl / CLI</text>
+    <text x="115" y="192" text-anchor="middle" class="m" font-size="11">sqlhoused query</text>
+
+    <rect x="36" y="224" width="158" height="58" rx="10" fill="#121318" stroke="rgba(255,255,255,0.12)"/>
+    <text x="115" y="250" text-anchor="middle" class="t" font-size="14" font-weight="700">Web Console</text>
+    <text x="115" y="268" text-anchor="middle" class="m" font-size="11">GET / (zero CDN)</text>
+
+    <rect x="36" y="300" width="158" height="58" rx="10" fill="#121318" stroke="rgba(255,255,255,0.12)"/>
+    <text x="115" y="326" text-anchor="middle" class="t" font-size="14" font-weight="700">Rust CI Tests</text>
+    <text x="115" y="344" text-anchor="middle" class="m" font-size="11">SqlhouseTestServer</text>
+  </g>
+
+  <!-- API column -->
+  <rect x="248" y="64" width="224" height="306" rx="14" fill="url(#orangeGrad)" stroke="rgba(249,115,22,0.45)" stroke-width="1.2"/>
+  <rect x="266" y="84" width="188" height="48" rx="8" fill="#121318" stroke="rgba(255,255,255,0.1)"/>
+  <text x="360" y="105" text-anchor="middle" class="t" font-size="12.5" font-weight="700">POST /oidc/v1/token</text>
+  <text x="360" y="122" text-anchor="middle" class="m" font-size="10.5">HS256 JWT + UC RBAC</text>
+
+  <rect x="266" y="144" width="188" height="48" rx="8" fill="#121318" stroke="rgba(255,255,255,0.1)"/>
+  <text x="360" y="165" text-anchor="middle" class="t" font-size="12.5" font-weight="700">/api/2.0/sql/statements</text>
+  <text x="360" y="182" text-anchor="middle" class="m" font-size="10.5">submit / poll / chunks / cancel</text>
+
+  <rect x="266" y="204" width="188" height="48" rx="8" fill="#121318" stroke="rgba(255,255,255,0.1)"/>
+  <text x="360" y="225" text-anchor="middle" class="t" font-size="12.5" font-weight="700">/api/2.1/unity-catalog/*</text>
+  <text x="360" y="242" text-anchor="middle" class="m" font-size="10.5">catalogs, schemas, tables, vols</text>
+
+  <rect x="266" y="264" width="188" height="48" rx="8" fill="#121318" stroke="rgba(255,255,255,0.1)"/>
+  <text x="360" y="285" text-anchor="middle" class="t" font-size="12.5" font-weight="700">/api/2.0/fs/files/Volumes</text>
+  <text x="360" y="302" text-anchor="middle" class="m" font-size="10.5">GET / PUT / DELETE / HEAD</text>
+
+  <text x="360" y="346" text-anchor="middle" class="m" font-size="10.5">/healthz · /readyz · /metrics</text>
+
+  <!-- Engine column -->
+  <rect x="524" y="64" width="242" height="306" rx="14" fill="#121318" stroke="rgba(255,255,255,0.18)" stroke-width="1.2"/>
+  <rect x="542" y="84" width="206" height="48" rx="8" fill="#181920" stroke="rgba(249,115,22,0.35)"/>
+  <text x="645" y="105" text-anchor="middle" class="t" font-size="12.5" font-weight="700">pipesql-core (0.2.2)</text>
+  <text x="645" y="122" text-anchor="middle" class="m" font-size="10.5">Pipe SQL |&gt; -&gt; DataFusion SQL</text>
+
+  <rect x="542" y="144" width="206" height="48" rx="8" fill="#181920" stroke="rgba(255,255,255,0.1)"/>
+  <text x="645" y="165" text-anchor="middle" class="t" font-size="12.5" font-weight="700">DDL/DML &amp; :param Binder</text>
+  <text x="645" y="182" text-anchor="middle" class="m" font-size="10.5">SHOW · CTAS · INSERT · $param</text>
+
+  <rect x="542" y="204" width="206" height="48" rx="8" fill="#181920" stroke="rgba(16,185,129,0.35)"/>
+  <text x="645" y="225" text-anchor="middle" class="t" font-size="12.5" font-weight="700">Apache DataFusion 55</text>
+  <text x="645" y="242" text-anchor="middle" class="m" font-size="10.5">LogicalPlan RBAC + Execution</text>
+
+  <rect x="542" y="264" width="206" height="48" rx="8" fill="#181920" stroke="rgba(255,255,255,0.1)"/>
+  <text x="645" y="285" text-anchor="middle" class="t" font-size="12.5" font-weight="700">EXTERNAL_LINKS Chunks</text>
+  <text x="645" y="302" text-anchor="middle" class="m" font-size="10.5">HMAC-SHA256 · Arrow / JSON / CSV</text>
+
+  <text x="645" y="346" text-anchor="middle" class="m" font-size="10.5">watch state machine · cancel</text>
+
+  <!-- Catalog column -->
+  <rect x="818" y="64" width="264" height="306" rx="14" fill="url(#tealGrad)" stroke="rgba(16,185,129,0.45)" stroke-width="1.2"/>
+  <rect x="838" y="84" width="224" height="72" rx="8" fill="#121318" stroke="rgba(255,255,255,0.1)"/>
+  <text x="950" y="109" text-anchor="middle" class="t" font-size="13.5" font-weight="700">delta-rs ACID Tables</text>
+  <text x="950" y="128" text-anchor="middle" class="m" font-size="10.5">Parquet + _delta_log commits</text>
+  <text x="950" y="144" text-anchor="middle" class="m" font-size="10.5">v0 overwrite · v+1 append</text>
+
+  <rect x="838" y="170" width="224" height="72" rx="8" fill="#121318" stroke="rgba(255,255,255,0.1)"/>
+  <text x="950" y="195" text-anchor="middle" class="t" font-size="13.5" font-weight="700">UC Volumes Local FS</text>
+  <text x="950" y="214" text-anchor="middle" class="m" font-size="10.5">multi-decode traversal defense</text>
+  <text x="950" y="230" text-anchor="middle" class="m" font-size="10.5">symlink escape protection</text>
+
+  <rect x="838" y="256" width="224" height="58" rx="8" fill="#121318" stroke="rgba(255,255,255,0.1)"/>
+  <text x="950" y="281" text-anchor="middle" class="t" font-size="13.5" font-weight="700">metastore.json</text>
+  <text x="950" y="299" text-anchor="middle" class="m" font-size="10.5">atomic temp write + rename</text>
+
+  <text x="950" y="346" text-anchor="middle" class="m" font-size="10.5">100% offline · zero cloud keys</text>
+
+  <!-- VCR conformance bar -->
+  <rect x="36" y="398" width="1046" height="54" rx="10" fill="#121318" stroke="rgba(16,185,129,0.35)"/>
+  <rect x="54" y="413" width="128" height="24" rx="6" fill="rgba(16,185,129,0.16)" stroke="rgba(16,185,129,0.4)"/>
+  <text x="118" y="429" text-anchor="middle" class="tag" fill="#34d399">SQLHOUSE-VCR</text>
+  <text x="204" y="429" class="t" font-size="13" font-weight="600">11 scrubbed live Databricks cassettes · 0 strict diffs</text>
+  <text x="1062" y="429" text-anchor="end" class="m" font-size="11">status.sql_state · error_code: 401 · secret leak scan in CI</text>
+
+  <!-- Connectors -->
+  <line x1="194" y1="101" x2="246" y2="108" stroke="#f97316" stroke-width="1.6" marker-end="url(#arrowO)"/>
+  <line x1="194" y1="177" x2="246" y2="170" stroke="#71717a" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <line x1="194" y1="253" x2="246" y2="230" stroke="#71717a" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <line x1="194" y1="329" x2="246" y2="290" stroke="#71717a" stroke-width="1.6" marker-end="url(#arrow)"/>
+
+  <line x1="472" y1="168" x2="522" y2="168" stroke="#f97316" stroke-width="1.8" marker-end="url(#arrowO)"/>
+  <line x1="472" y1="288" x2="836" y2="206" stroke="#10b981" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#arrowT)"/>
+  <line x1="766" y1="226" x2="816" y2="128" stroke="#10b981" stroke-width="1.8" marker-end="url(#arrowT)"/>
+  <line x1="766" y1="168" x2="816" y2="285" stroke="#71717a" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#arrow)"/>
+</svg>

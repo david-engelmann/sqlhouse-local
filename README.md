@@ -1,33 +1,19 @@
 # sqlhouse-local (`sqlhoused`)
 
 [![CI](https://github.com/david-engelmann/sqlhouse-local/actions/workflows/ci.yml/badge.svg)](https://github.com/david-engelmann/sqlhouse-local/actions/workflows/ci.yml)
+[![Pages](https://github.com/david-engelmann/sqlhouse-local/actions/workflows/pages.yml/badge.svg)](https://david-engelmann.github.io/sqlhouse-local/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![MSRV: 1.95.0](https://img.shields.io/badge/rustc-1.95.0+-orange.svg)](Cargo.toml)
 
 **Local Databricks SQL Statement Execution API (`/api/2.0/sql/statements`) + Unity Catalog Volumes & RBAC** — powered by Apache DataFusion, `delta-rs`, and `pipesql-core`, verified offline against scrubbed live Databricks fixtures.
 
+**[Landing Page](https://david-engelmann.github.io/sqlhouse-local/)** &middot; **[Interactive Browser Demo](https://david-engelmann.github.io/sqlhouse-local/demo.html)** &middot; **[Deployment Guide](docs/DEPLOYMENT.md)**
+
 > Not affiliated with or endorsed by Databricks.
 
 ## Architecture
 
-```
-  databricks-sdk / curl / Web Console (GET /)
-                      |
-                      v
-             sqlhouse-api (Axum)
-     +----------------+----------------+
-     |                |                |
-/oidc/v1/token  /api/2.0/sql/*   /api/2.0/fs/*
-     |                |          /api/2.1/unity-catalog/*
-     v                v                |
- Auth & RBAC    sqlhouse-engine        |
-  (HS256 JWT)   (pipesql-core |>       |
-                 DataFusion 55         |
-                 DDL/DML + :params)    |
-                      |                |
-                      v                v
-            sqlhouse-catalog (delta-rs + local FS)
-```
+![sqlhouse-local architecture](site/assets/architecture.svg)
 
 ## Highlights
 - **Wire-compatible SQL Statement Execution API:** `POST /api/2.0/sql/statements`, polling, cancellation, `wait_timeout` / `on_wait_timeout`, `row_limit`, `byte_limit`, `INLINE` (`JSON_ARRAY`, `CSV`), and multi-chunk HMAC-SHA256 signed `EXTERNAL_LINKS` downloads (`ARROW_STREAM`, `JSON_ARRAY`, `CSV`).
@@ -36,7 +22,7 @@
 - **Real Delta tables with SQL DDL/DML:** `SHOW`, `DESCRIBE`, `CREATE/DROP SCHEMA`, `CREATE/DROP TABLE`, CTAS, `CREATE/DROP VOLUME`, and `INSERT INTO`/`OVERWRITE` (real Delta appends via `delta-rs`).
 - **Unity Catalog Volumes FS with traversal defense:** `GET`/`PUT`/`DELETE`/`HEAD` `/api/2.0/fs/files/Volumes/...` and directory listings rejecting dot-segments, dot/space-only segments, multi-level encoded traversal, backslashes, null bytes, and symlink escapes.
 - **Local OAuth 2.0 & RBAC:** `POST /oidc/v1/token` (form, JSON, Basic auth) and hierarchical privilege checks enforced before touching tables or volume storage (`401` numeric `error_code: 401` / `403` `PERMISSION_DENIED` matching live Databricks).
-- **Embedded Web Console (`GET /`):** Zero-CDN dark-mode SQL/Pipe SQL editor and Unity Catalog browser.
+- **Embedded Web Console (`GET /`):** Zero-CDN obsidian/amber/emerald SQL/Pipe SQL editor, Unity Catalog browser, and Volumes FS panel.
 - **In-process Rust test harness:** `sqlhouse_api::SqlhouseTestServer` binds `127.0.0.1:0` with isolated temp storage and pre-minted principal tokens.
 - **Observability:** `/healthz`, `/readyz`, and Prometheus `/metrics`.
 - **Verified offline VCR conformance:** 11 scrubbed live Databricks cases replayed with `sqlhoused vcr-replay --strict-diff` plus secret leak scanning in CI.
@@ -70,12 +56,15 @@ docker compose up --build
 - See [examples/curl_quickstart.sh](examples/curl_quickstart.sh)
 - See [examples/sqlhouse.toml](examples/sqlhouse.toml)
 
-### Offline VCR Conformance Check
+### Offline VCR Conformance & Release Preflight
 ```bash
-cargo run --bin sqlhoused -- vcr-replay --fixtures tests/fixtures/live --strict-diff
+make check
+make release-preflight
 ```
 
 ## Documentation
+- [Landing Page](https://david-engelmann.github.io/sqlhouse-local/) & [Interactive Browser Demo](https://david-engelmann.github.io/sqlhouse-local/demo.html)
+- [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) — Local, Docker, Kubernetes & `v0.1.0` release guide
 - [SPEC.md](SPEC.md) — Wire contract & exit codes
 - [COMPATIBILITY.md](COMPATIBILITY.md) — Supported API matrix & known limits
 - [DATABRICKS_CAPTURE.md](DATABRICKS_CAPTURE.md) — Live scrubbed VCR capture procedure

@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>sqlhouse-local (sqlhoused) — Local Databricks SQL Statement Execution API</title>
+  <meta name="description" content="Wire-compatible local Databricks SQL Statement Execution API (/api/2.0/sql/statements), Unity Catalog Volumes &amp; RBAC powered by Apache DataFusion, delta-rs, and pipesql-core." />
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
+  <meta property="og:title" content="sqlhouse-local (sqlhoused)" />
+  <meta property="og:description" content="Local Databricks SQL Statement Execution API + Pipe SQL (|>) + Unity Catalog Volumes &amp; RBAC, verified offline against 11 scrubbed live Databricks VCR cases." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://david-engelmann.github.io/sqlhouse-local/" />
+  <meta property="og:image" content="https://david-engelmann.github.io/sqlhouse-local/assets/og-card.svg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="sqlhouse-local (sqlhoused)" />
+  <meta name="twitter:description" content="Local Databricks SQL Statement Execution API + Pipe SQL (|>) + Unity Catalog Volumes &amp; RBAC." />
+  <meta name="twitter:image" content="https://david-engelmann.github.io/sqlhouse-local/assets/og-card.svg" />
+  <style>
+    :root {
+      --bg: #09090b;
+      --bg-alt: #0f1014;
+      --card: #121318;
+      --card-hover: #181920;
+      --border: rgba(255, 255, 255, 0.09);
+      --text: #fafafa;
+      --muted: #a1a1aa;
+      --dim: #71717a;
+      --accent: #f97316;
+      --accent-soft: rgba(249, 115, 22, 0.14);
+      --teal: #10b981;
+      --teal-soft: rgba(16, 185, 129, 0.12);
+      --ok: #34d399;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Inter, sans-serif;
+      line-height: 1.6;
+      overflow-x: hidden;
+    }
+    a { color: inherit; text-decoration: none; }
+    code, pre { font-family: "SF Mono", ui-monospace, Menlo, monospace; }
+
+    nav {
+      position: sticky; top: 0; z-index: 40;
+      backdrop-filter: blur(14px);
+      background: rgba(9, 9, 11, 0.84);
+      border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+    }
+    .nav-inner {
+      max-width: 1180px; margin: 0 auto; padding: 14px 24px;
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1rem; letter-spacing: -0.02em; }
+    .brand img { width: 26px; height: 26px; border-radius: 6px; }
+    .brand-pill {
+      background: var(--accent); color: #fff; font-family: "SF Mono", Menlo, monospace;
+      font-size: 0.72rem; padding: 3px 8px; border-radius: 6px; letter-spacing: 0.04em;
+    }
+    .nav-links { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; font-size: 0.88rem; color: var(--muted); }
+    .nav-links a:hover { color: var(--text); }
+    .nav-cta {
+      background: var(--accent-soft); border: 1px solid rgba(249, 115, 22, 0.45);
+      color: #ffedd5 !important; padding: 6px 13px; border-radius: 8px; font-weight: 600;
+    }
+    .nav-cta:hover { background: var(--accent); color: #fff !important; }
+
+    .container { max-width: 1180px; margin: 0 auto; padding: 0 24px; }
+
+    .hero {
+      position: relative;
+      padding: 68px 0 56px;
+      background:
+        radial-gradient(ellipse 760px 380px at 50% 0%, rgba(249, 115, 22, 0.17), transparent 68%),
+        radial-gradient(ellipse 680px 360px at 82% 26%, rgba(16, 185, 129, 0.13), transparent 68%);
+      text-align: center;
+    }
+    .eyebrow {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 6px 14px; border-radius: 999px; font-size: 0.78rem; font-weight: 600;
+      border: 1px solid rgba(16, 185, 129, 0.34); background: var(--teal-soft); color: #6ee7b7;
+      margin-bottom: 22px;
+    }
+    .hero h1 {
+      font-size: clamp(2.4rem, 5.2vw, 4.1rem);
+      font-weight: 850; letter-spacing: -0.04em; line-height: 1.06;
+      max-width: 920px; margin: 0 auto 20px;
+      background: linear-gradient(180deg, #ffffff 0%, #cbd5e1 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .hero p.lead {
+      font-size: clamp(1.05rem, 2vw, 1.22rem); color: var(--muted);
+      max-width: 740px; margin: 0 auto 30px;
+    }
+    .hero-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-bottom: 28px; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 12px 22px; border-radius: 10px; font-weight: 700; font-size: 0.94rem;
+      border: 1px solid var(--border); background: var(--card); color: var(--text);
+      cursor: pointer; transition: 0.16s ease;
+    }
+    .btn:hover { transform: translateY(-1px); border-color: var(--muted); }
+    .btn-primary {
+      background: linear-gradient(135deg, #ff5a36 0%, #f97316 100%);
+      border-color: #fb923c; color: #fff;
+      box-shadow: 0 12px 30px rgba(249, 115, 22, 0.28);
+    }
+    .btn-primary:hover { filter: brightness(1.07); }
+
+    .install-box {
+      max-width: 720px; margin: 0 auto 14px;
+      background: #0b0c10; border: 1px solid var(--border); border-radius: 12px; overflow: hidden;
+      text-align: left;
+    }
+    .install-tabs {
+      display: flex; border-bottom: 1px solid var(--border); background: #101218; flex-wrap: wrap;
+    }
+    .install-tab {
+      flex: 1; min-width: 120px; padding: 9px 12px; border: none; background: transparent;
+      color: var(--muted); font-size: 0.82rem; font-weight: 600; cursor: pointer;
+    }
+    .install-tab.active { color: #fff; background: #161822; box-shadow: inset 0 -2px 0 var(--accent); }
+    .install-cmd {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 13px 16px; font-family: "SF Mono", Menlo, monospace; font-size: 0.85rem; color: #e4e4e7;
+    }
+    .copy-btn {
+      padding: 5px 11px; border-radius: 6px; border: 1px solid var(--border);
+      background: var(--card); color: var(--muted); font-size: 0.78rem; font-weight: 600; cursor: pointer;
+      white-space: nowrap;
+    }
+    .copy-btn:hover { color: #fff; border-color: var(--teal); }
+    .disclaimer { font-size: 0.78rem; color: var(--dim); margin-top: 10px; }
+
+    /* Live Pipe SQL showcase strip */
+    .pipeline {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px;
+      margin: 44px auto 0; max-width: 1080px; text-align: left;
+    }
+    @media (max-width: 900px) { .pipeline { grid-template-columns: 1fr; } }
+    .pipe-step {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 18px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    }
+    .pipe-label {
+      display: flex; align-items: center; justify-content: space-between;
+      font-family: "SF Mono", Menlo, monospace; font-size: 0.72rem; font-weight: 700;
+      letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 10px; color: var(--muted);
+    }
+    .pipe-label .dot { color: var(--accent); }
+    .pipe-label .dot-t { color: var(--teal); }
+    .pipe-step pre {
+      margin: 0; font-size: 0.8rem; line-height: 1.55; color: #e4e4e7;
+      background: #09090b; border: 1px solid rgba(255,255,255,0.06); border-radius: 8px;
+      padding: 12px; overflow-x: auto;
+    }
+
+    section { padding: 72px 0; border-top: 1px solid rgba(148, 163, 184, 0.08); }
+    .sec-head { text-align: center; max-width: 720px; margin: 0 auto 40px; }
+    .sec-tag {
+      font-family: "SF Mono", Menlo, monospace; font-size: 0.76rem; font-weight: 700;
+      letter-spacing: 0.12em; text-transform: uppercase; color: var(--teal); margin-bottom: 10px;
+    }
+    .sec-head h2 { font-size: clamp(1.7rem, 3.2vw, 2.3rem); font-weight: 800; letter-spacing: -0.03em; margin-bottom: 10px; }
+    .sec-head p { color: var(--muted); font-size: 1rem; }
+
+    .feat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px; }
+    .feat-card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 22px;
+      transition: 0.16s ease;
+    }
+    .feat-card:hover { background: var(--card-hover); border-color: rgba(249, 115, 22, 0.35); transform: translateY(-2px); }
+    .feat-icon {
+      display: inline-flex; align-items: center; justify-content: center;
+      min-width: 44px; height: 38px; padding: 0 10px; border-radius: 10px;
+      font-family: "SF Mono", Menlo, monospace; font-size: 0.8rem; font-weight: 800;
+      background: var(--accent-soft); color: #fdba74; border: 1px solid rgba(249, 115, 22, 0.3);
+      margin-bottom: 14px;
+    }
+    .feat-icon.t { background: var(--teal-soft); color: #6ee7b7; border-color: rgba(16, 185, 129, 0.3); }
+    .feat-card h3 { font-size: 1.04rem; margin-bottom: 6px; }
+    .feat-card p { font-size: 0.9rem; color: var(--muted); }
+
+    .sdk-panel {
+      background: var(--card); border: 1px solid var(--border); border-radius: 16px; overflow: hidden;
+      max-width: 940px; margin: 0 auto;
+    }
+    .sdk-tabs { display: flex; gap: 6px; padding: 12px 16px; background: #0d0f15; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+    .sdk-tab {
+      padding: 7px 14px; border-radius: 8px; border: 1px solid transparent;
+      background: transparent; color: var(--muted); font-size: 0.84rem; font-weight: 600; cursor: pointer;
+    }
+    .sdk-tab.active { background: var(--accent-soft); border-color: rgba(249, 115, 22, 0.45); color: #fff; }
+    pre.code-block {
+      margin: 0; padding: 22px 24px; font-size: 0.85rem; line-height: 1.62;
+      overflow-x: auto; background: #09090b; color: #e4e4e7;
+    }
+    .diff-del { color: #fca5a5; background: rgba(239, 68, 68, 0.12); display: inline-block; width: 100%; }
+    .diff-add { color: #86efac; background: rgba(34, 197, 94, 0.12); display: inline-block; width: 100%; }
+    .c-kw { color: #c084fc; } .c-str { color: #86efac; } .c-cm { color: #71717a; } .c-fn { color: #60a5fa; }
+
+    .proto-pills { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-bottom: 20px; }
+    .proto-pill {
+      padding: 8px 14px; border-radius: 999px; border: 1px solid var(--border);
+      background: var(--card); color: var(--muted); font-size: 0.82rem; font-weight: 600; cursor: pointer;
+    }
+    .proto-pill.active { border-color: var(--teal); color: #fff; background: var(--teal-soft); }
+    .proto-detail {
+      max-width: 940px; margin: 0 auto 28px;
+      background: #0d0f15; border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 12px;
+      padding: 16px 22px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+    }
+    .proto-detail strong { color: #6ee7b7; font-size: 0.96rem; }
+    .proto-detail span { color: var(--muted); font-size: 0.88rem; }
+    .proto-port { font-family: "SF Mono", Menlo, monospace; font-size: 0.8rem; color: #fdba74; background: #09090b; padding: 5px 10px; border-radius: 6px; border: 1px solid var(--border); }
+
+    .media-frame {
+      max-width: 1080px; margin: 0 auto;
+      border-radius: 16px; overflow: hidden;
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      box-shadow: 0 32px 80px rgba(0, 0, 0, 0.55);
+      background: #09090b;
+    }
+    .media-frame img { width: 100%; display: block; }
+
+    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 14px; background: var(--card); }
+    table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+    th, td { padding: 14px 18px; border-bottom: 1px solid rgba(148, 163, 184, 0.1); text-align: left; }
+    th { background: #0d0f15; color: var(--muted); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.08em; }
+    tr:last-child td { border-bottom: none; }
+    .ok { color: var(--ok); font-weight: 600; }
+
+    .deploy-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+    .deploy-card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 22px;
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .deploy-card h3 { font-size: 1.08rem; }
+    .deploy-card p { font-size: 0.9rem; color: var(--muted); }
+    .deploy-card pre {
+      margin: 0; padding: 12px 14px; border-radius: 8px;
+      background: #09090b; border: 1px solid rgba(255,255,255,0.06);
+      font-size: 0.79rem; line-height: 1.55; color: #e4e4e7; overflow-x: auto;
+    }
+
+    footer {
+      border-top: 1px solid rgba(148, 163, 184, 0.12); padding: 40px 0;
+      text-align: center; color: var(--dim); font-size: 0.86rem;
+    }
+    footer .foot-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 20px; margin-bottom: 12px; color: var(--muted); }
+    footer .foot-links a:hover { color: var(--text); }
+    @media (max-width: 720px) {
+      .nav-links a:not(.nav-cta) { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <nav>
+    <div class="nav-inner">
+      <a href="#top" class="brand">
+        <img src="assets/favicon.svg" alt="" />
+        <span>sqlhouse-local</span>
+        <span class="brand-pill">sqlhoused</span>
+      </a>
+      <div class="nav-links">
+        <a href="#sdk">SDK Drop-In</a>
+        <a href="#architecture">Architecture</a>
+        <a href="#compare">Compatibility</a>
+        <a href="#deploy">Deploy</a>
+        <a href="https://github.com/david-engelmann/sqlhouse-local/blob/main/docs/DEPLOYMENT.md">Docs</a>
+        <a href="https://github.com/david-engelmann/sqlhouse-local">GitHub</a>
+        <a href="demo.html" class="nav-cta">Interactive Demo &rarr;</a>
+      </div>
+    </div>
+  </nav>
+
+  <header class="hero" id="top">
+    <div class="container">
+      <div class="eyebrow">v0.1.0 &middot; DataFusion 55 + delta-rs + pipesql-core &middot; 11 Live VCR Cases (0 Diffs)</div>
+      <h1>Databricks SQL Statement API,<br/>Running 100% Locally.</h1>
+      <p class="lead">
+        Point <code>databricks-sdk</code>, <code>curl</code>, or CI tests at <code>sqlhoused</code> to execute SQL &amp; Databricks Pipe Syntax (<code>|&gt;</code>) against real ACID Delta tables and Unity Catalog Volumes—with exact wire shapes and zero cloud spend.
+      </p>
+      <div class="hero-actions">
+        <a href="demo.html" class="btn btn-primary">Launch Interactive Simulator &rarr;</a>
+        <a href="https://github.com/david-engelmann/sqlhouse-local" class="btn">View on GitHub</a>
+        <a href="https://github.com/david-engelmann/sqlhouse-local/blob/main/docs/DEPLOYMENT.md" class="btn">Deployment Guide</a>
+      </div>
+
+      <div class="install-box">
+        <div class="install-tabs">
+          <button class="install-tab active" data-cmd="cargo binstall sqlhoused && sqlhoused init && sqlhoused serve">cargo-binstall</button>
+          <button class="install-tab" data-cmd="docker compose up --build">docker compose</button>
+          <button class="install-tab" data-cmd="docker run -p 127.0.0.1:8086:8086 ghcr.io/david-engelmann/sqlhouse-local:latest">Docker (GHCR)</button>
+          <button class="install-tab" data-cmd="cargo install sqlhoused && sqlhoused init && sqlhoused serve">cargo install</button>
+        </div>
+        <div class="install-cmd">
+          <code id="install-text">cargo binstall sqlhoused && sqlhoused init && sqlhoused serve</code>
+          <button class="copy-btn" id="copy-install">Copy</button>
+        </div>
+      </div>
+      <div class="disclaimer">MIT Licensed &middot; MSRV 1.95.0 &middot; Not affiliated with or endorsed by Databricks.</div>
+
+      <div class="pipeline">
+        <div class="pipe-step">
+          <div class="pipe-label"><span>1. Databricks Pipe SQL</span><span class="dot">|&gt;</span></div>
+          <pre>FROM workspace.default.events
+|&gt; WHERE id &gt;= :min_id
+|&gt; SELECT id, name, score
+|&gt; ORDER BY id</pre>
+        </div>
+        <div class="pipe-step">
+          <div class="pipe-label"><span>2. pipesql-core &rarr; DataFusion</span><span class="dot-t">SQL</span></div>
+          <pre>SELECT id, name, score
+FROM workspace.default.events
+WHERE id &gt;= $min_id
+ORDER BY id</pre>
+        </div>
+        <div class="pipe-step">
+          <div class="pipe-label"><span>3. Exact Wire JSON (VCR Verified)</span><span class="dot-t">200 OK</span></div>
+          <pre>{
+  "status": { "state": "SUCCEEDED" },
+  "manifest": { "format": "JSON_ARRAY", ... },
+  "result": { "data_array": [["2","beta","20"]] }
+}</pre>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <section id="features">
+    <div class="container">
+      <div class="sec-head">
+        <div class="sec-tag">Why sqlhouse-local</div>
+        <h2>Real Engine Infrastructure, Not a Mock.</h2>
+        <p>Every request enforces OAuth 2.0 JWT auth, Unity Catalog RBAC, safe parameter binding, and runs against real <code>_delta_log</code> Parquet tables and traversal-safe local Volumes.</p>
+      </div>
+      <div class="feat-grid">
+        <div class="feat-card">
+          <div class="feat-icon">|&gt;</div>
+          <h3>Native Pipe SQL Compiler</h3>
+          <p>Automatically compiles Databricks Pipe Syntax (<code>|&gt;</code>) through <code>pipesql-core</code> (<code>0.2.2</code>) directly to Apache DataFusion SQL—with zero regex hacks.</p>
+        </div>
+        <div class="feat-card">
+          <div class="feat-icon t">ACID</div>
+          <h3>Real Delta Tables &amp; DDL/DML</h3>
+          <p>Execute <code>CREATE/DROP TABLE</code>, CTAS, <code>INSERT INTO</code> (v0 &rarr; v+1 Delta appends), <code>INSERT OVERWRITE</code>, <code>DESCRIBE</code>, and <code>SHOW</code> over real <code>delta-rs</code> tables.</p>
+        </div>
+        <div class="feat-card">
+          <div class="feat-icon">WIRE</div>
+          <h3>Live VCR Conformance</h3>
+          <p>Verified against 11 scrubbed live Databricks cassettes including <code>status.sql_state = "42601"</code>, numeric <code>error_code: 401</code>, and <code>EXTERNAL_LINKS</code> Arrow IPC.</p>
+        </div>
+        <div class="feat-card">
+          <div class="feat-icon t">SAFE</div>
+          <h3>Volumes FS &amp; Signed Chunks</h3>
+          <p>Hardened against dot-segments, multi-encoded traversal, backslashes, null bytes, and symlink escapes. Chunk URLs use constant-time HMAC-SHA256 verification.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="sdk">
+    <div class="container">
+      <div class="sec-head">
+        <div class="sec-tag">Drop-In Compatibility</div>
+        <h2>Change Only the Host and Token.</h2>
+        <p>Reuse your existing Databricks SDK calls, parameterized queries, chunked Arrow consumers, and Unity Catalog Volume uploads offline.</p>
+      </div>
+      <div class="sdk-panel">
+        <div class="sdk-tabs">
+          <button class="sdk-tab active" data-tab="python">Python SDK</button>
+          <button class="sdk-tab" data-tab="rest">SQL &amp; Pipe SQL REST</button>
+          <button class="sdk-tab" data-tab="rust">SqlhouseTestServer (Rust)</button>
+          <button class="sdk-tab" data-tab="volumes">UC Volumes FS</button>
+        </div>
+        <pre class="code-block" id="sdk-code"></pre>
+      </div>
+    </div>
+  </section>
+
+  <section id="architecture">
+    <div class="container">
+      <div class="sec-head">
+        <div class="sec-tag">Architecture</div>
+        <h2>Five Crates. One Self-Hostable Binary.</h2>
+        <p>Click any subsystem below to inspect its endpoint, contract, and role in the request path.</p>
+      </div>
+      <div class="proto-pills" id="proto-pills"></div>
+      <div class="proto-detail" id="proto-detail"></div>
+      <div class="media-frame">
+        <img src="assets/architecture.svg" alt="sqlhouse-local architecture diagram" />
+      </div>
+    </div>
+  </section>
+
+  <section id="compare">
+    <div class="container">
+      <div class="sec-head">
+        <div class="sec-tag">Conformance</div>
+        <h2>Measured Compatibility Matrix</h2>
+        <p>Validated offline against 11 scrubbed live Databricks interactions (0 strict diffs).</p>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Capability</th><th>Cloud Databricks</th><th>sqlhoused (Local)</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>POST /api/2.0/sql/statements</code></td><td>Managed SQL Warehouse</td><td class="ok">Async watch state machine + cancel</td></tr>
+            <tr><td><code>INLINE</code> &amp; <code>EXTERNAL_LINKS</code></td><td>JSON_ARRAY / Arrow / CSV</td><td class="ok">Multi-chunk HMAC-SHA256 signed URLs</td></tr>
+            <tr><td>Databricks Pipe Syntax (<code>|&gt;</code>)</td><td>DBSQL native</td><td class="ok">Compiled via pipesql-core 0.2.2</td></tr>
+            <tr><td>Named Parameters (<code>:param</code>)</td><td>Typed SQL parameters</td><td class="ok">Safe DataFusion ParamValues ($param)</td></tr>
+            <tr><td>Error Shapes (<code>42601</code> / <code>401</code> / <code>404</code>)</td><td>REST JSON + SQLSTATE</td><td class="ok">Exact status.sql_state &amp; error_code: 401</td></tr>
+            <tr><td>Unity Catalog Volumes FS</td><td><code>/api/2.0/fs/files/Volumes/...</code></td><td class="ok">CRUD + HEAD + traversal defense</td></tr>
+            <tr><td>Embedded Web Console &amp; Metrics</td><td>Workspace UI</td><td class="ok">GET / zero-CDN UI + /metrics</td></tr>
+            <tr><td>Cloud Account &amp; Setup Time</td><td>Workspace + credits</td><td class="ok">$0 &middot; starts offline in milliseconds</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section id="deploy">
+    <div class="container">
+      <div class="sec-head">
+        <div class="sec-tag">Deploy Anywhere</div>
+        <h2>Zero-Friction Local, Container &amp; CI Setup.</h2>
+        <p>Ships with a multi-stage non-root <code>Dockerfile</code>, <code>docker-compose.yml</code>, <code>Makefile</code>, and GHCR + crates.io release automation.</p>
+      </div>
+      <div class="deploy-grid">
+        <div class="deploy-card">
+          <h3>Local Binary</h3>
+          <p>Scaffold a workspace with a sample Delta table and Volume, inspect live versions, and serve on <code>127.0.0.1:8086</code>.</p>
+          <pre>sqlhoused init --data-dir .sqlhouse-data
+sqlhoused inspect --data-dir .sqlhouse-data
+sqlhoused serve --bind 127.0.0.1:8086</pre>
+        </div>
+        <div class="deploy-card">
+          <h3>Docker &amp; Compose</h3>
+          <p>Runs as non-root user <code>sqlhouse</code> with persistent volume storage and built-in <code>/healthz</code> healthcheck.</p>
+          <pre>docker compose up --build -d
+curl -sf http://127.0.0.1:8086/readyz
+# Web Console: http://127.0.0.1:8086/</pre>
+        </div>
+        <div class="deploy-card">
+          <h3>Offline CI &amp; Release</h3>
+          <p>Use <code>SqlhouseTestServer</code> in Rust tests or run the full verification &amp; VCR strict-diff suite via <code>Makefile</code>.</p>
+          <pre>make check
+make vcr
+make release-preflight</pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <div class="container">
+      <div class="foot-links">
+        <a href="demo.html">Interactive Demo</a>
+        <a href="https://github.com/david-engelmann/sqlhouse-local">GitHub</a>
+        <a href="https://github.com/david-engelmann/sqlhouse-local/blob/main/docs/DEPLOYMENT.md">Deployment Guide</a>
+        <a href="https://github.com/david-engelmann/sqlhouse-local/blob/main/COMPATIBILITY.md">Compatibility</a>
+        <a href="https://github.com/david-engelmann/sqlhouse-local/blob/main/ROADMAP.md">Roadmap</a>
+        <a href="https://github.com/david-engelmann/sqlhouse-local/blob/main/SECURITY.md">Security</a>
+        <a href="https://localhouse.dev">localhouse.dev</a>
+      </div>
+      <p>MIT License &middot; Part of <a href="https://localhouse.dev" style="color:#a1a1aa">localhouse.dev</a> &middot; Not affiliated with or endorsed by Databricks.</p>
+    </div>
+  </footer>
+
+  <script>
+    const installText = document.getElementById("install-text");
+    document.querySelectorAll(".install-tab").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".install-tab").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        installText.textContent = btn.dataset.cmd;
+      });
+    });
+    document.getElementById("copy-install").addEventListener("click", (e) => {
+      navigator.clipboard?.writeText(installText.textContent);
+      e.target.textContent = "Copied!";
+      setTimeout(() => e.target.textContent = "Copy", 1400);
+    });
+
+    const sdkSnippets = {
+      python: `<span class="c-cm"># Official databricks-sdk — change only host &amp; local OAuth token</span>
+<span class="c-kw">from</span> databricks.sdk <span class="c-kw">import</span> WorkspaceClient
+<span class="c-kw">from</span> databricks.sdk.service.sql <span class="c-kw">import</span> Disposition, Format
+
+<span class="diff-del">- w = WorkspaceClient(host="https://&lt;workspace&gt;.cloud.databricks.com", token=cloud_token)</span>
+<span class="diff-add">+ w = WorkspaceClient(host="http://127.0.0.1:8086", token=local_token)</span>
+
+stmt = w.statement_execution.<span class="c-fn">execute_statement</span>(
+    warehouse_id=<span class="c-str">"local-wh-0001"</span>,
+    statement=<span class="c-str">"FROM workspace.default.sample_events |&gt; WHERE id &gt;= 2 |&gt; ORDER BY id"</span>,
+    disposition=Disposition.INLINE,
+    format=Format.JSON_ARRAY,
+)
+<span class="c-fn">print</span>(stmt.result.data_array)`,
+      rest: `<span class="c-cm"># Exchange local dev credentials at /oidc/v1/token</span>
+TOKEN=$(curl -sf -X POST http://127.0.0.1:8086/oidc/v1/token \\
+  -d <span class="c-str">'grant_type=client_credentials&amp;client_id=sqlhouse-admin&amp;client_secret=local-admin-dev-secret'</span> \\
+  | jq -r .access_token)
+
+<span class="c-cm"># Execute parameterized Pipe SQL returning signed Arrow IPC links</span>
+curl -sf -X POST http://127.0.0.1:8086/api/2.0/sql/statements \\
+  -H <span class="c-str">"Authorization: Bearer $TOKEN"</span> -H <span class="c-str">'Content-Type: application/json'</span> \\
+  -d <span class="c-str">'{"warehouse_id":"local-wh-0001","statement":"FROM workspace.default.sample_events |&gt; WHERE name = :target","parameters":[{"name":"target","value":"alpha","type":"STRING"}],"disposition":"EXTERNAL_LINKS","format":"ARROW_STREAM"}'</span>`,
+      rust: `<span class="c-cm">// In-process HTTP test harness — random port, temp dir, auto-cleanup on Drop</span>
+<span class="c-kw">use</span> sqlhouse_api::SqlhouseTestServer;
+
+<span class="c-kw">let</span> srv = <span class="c-fn">SqlhouseTestServer::start_with_chunk_rows</span>(2).<span class="c-kw">await</span>?;
+<span class="c-kw">let</span> url = <span class="c-fn">format!</span>(<span class="c-str">"{}/api/2.0/sql/statements"</span>, srv.<span class="c-fn">base_url</span>());
+
+<span class="c-cm">// Pre-minted JWTs for admin, reader, and guest RBAC testing</span>
+<span class="c-kw">let</span> resp = client.<span class="c-fn">post</span>(url).<span class="c-fn">bearer_auth</span>(srv.<span class="c-fn">reader_token</span>())
+    .<span class="c-fn">json</span>(&amp;body).<span class="c-fn">send</span>().<span class="c-kw">await</span>?;`,
+      volumes: `<span class="c-cm"># Upload, inspect, list, and delete Unity Catalog Volume files</span>
+curl -sf -X PUT <span class="c-str">"http://127.0.0.1:8086/api/2.0/fs/files/Volumes/workspace/default/sample_vol/hello.txt?overwrite=true"</span> \\
+  -H <span class="c-str">"Authorization: Bearer $TOKEN"</span> --data-binary <span class="c-str">'hello localhouse'</span>
+
+curl -sfI <span class="c-str">"http://127.0.0.1:8086/api/2.0/fs/files/Volumes/workspace/default/sample_vol/hello.txt"</span> \\
+  -H <span class="c-str">"Authorization: Bearer $TOKEN"</span>
+
+curl -sf <span class="c-str">"http://127.0.0.1:8086/api/2.0/fs/directories/Volumes/workspace/default/sample_vol/"</span> \\
+  -H <span class="c-str">"Authorization: Bearer $TOKEN"</span> | jq .`
+    };
+    const sdkCode = document.getElementById("sdk-code");
+    sdkCode.innerHTML = sdkSnippets.python;
+    document.querySelectorAll(".sdk-tab").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".sdk-tab").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        sdkCode.innerHTML = sdkSnippets[btn.dataset.tab];
+      });
+    });
+
+    const protos = [
+      { id: "statements", label: "SQL Statements", port: "POST /api/2.0/sql/statements", desc: "Async watch-based state machine (PENDING -> RUNNING -> SUCCEEDED | FAILED | CANCELED) with wait_timeout, on_wait_timeout, cancel, row_limit, and byte_limit." },
+      { id: "pipe", label: "Pipe SQL |>", port: "pipesql-core 0.2.2", desc: "Lexes, validates, and lowers Databricks Pipe Syntax (|>) into DataFusion SQL using known table schemas for PIVOT support." },
+      { id: "params", label: ":param Binder", port: "DataFusion ParamValues", desc: "Rewrites unquoted :name markers to $name while preserving strings, identifiers, comments, and ::type casts. Missing params return SQLSTATE 42P02." },
+      { id: "ddl", label: "DDL & DML", port: "delta-rs ACID", desc: "RBAC-enforced SHOW, DESCRIBE, CREATE/DROP SCHEMA, CREATE/DROP TABLE, CTAS, CREATE/DROP VOLUME, and INSERT INTO/OVERWRITE with real Delta appends." },
+      { id: "chunks", label: "EXTERNAL_LINKS", port: "GET /_sqlhouse/chunks/{tok}", desc: "Multi-chunk ARROW_STREAM, JSON_ARRAY, and CSV downloads signed with expiring HMAC-SHA256 tokens verified in constant time (subtle)." },
+      { id: "volumes", label: "Volumes FS", port: "/api/2.0/fs/files/Volumes", desc: "Full GET/PUT/DELETE/HEAD and directory listings rejecting .., dot/space-only segments, multi-level encoded traversal, backslashes, null bytes, and symlink escapes." },
+      { id: "oauth", label: "OAuth + RBAC", port: "POST /oidc/v1/token", desc: "HS256 JWT issuer (form, JSON, Basic auth) enforcing hierarchical catalog/schema/table/volume privileges before touching storage." },
+      { id: "vcr", label: "VCR Conformance", port: "11 live cases · 0 diffs", desc: "Token-scrubbing HTTP recorder, secret leak scanner, and --strict-diff replayer verified against scrubbed live Databricks cassettes in CI." }
+    ];
+    const pillsEl = document.getElementById("proto-pills");
+    const detailEl = document.getElementById("proto-detail");
+    function renderProto(id) {
+      const p = protos.find(x => x.id === id);
+      pillsEl.querySelectorAll(".proto-pill").forEach(b => b.classList.toggle("active", b.dataset.id === id));
+      detailEl.innerHTML = `<div><strong>${p.label}</strong> &mdash; <span>${p.desc}</span></div><span class="proto-port">${p.port}</span>`;
+    }
+    protos.forEach(p => {
+      const b = document.createElement("button");
+      b.className = "proto-pill";
+      b.dataset.id = p.id;
+      b.textContent = p.label;
+      b.addEventListener("click", () => renderProto(p.id));
+      pillsEl.appendChild(b);
+    });
+    renderProto("statements");
+  </script>
+</body>
+</html>

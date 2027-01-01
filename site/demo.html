@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Interactive Browser Simulator — sqlhouse-local (sqlhoused)</title>
+  <meta name="description" content="Try sqlhoused directly in your browser: run SQL and Databricks Pipe Syntax (|>), test OAuth 401 and RBAC 403 error shapes, inspect EXTERNAL_LINKS manifests, and test Volume path-traversal rejection." />
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
+  <style>
+    :root {
+      --bg: #09090b;
+      --panel: #121318;
+      --panel-alt: #181920;
+      --border: rgba(255, 255, 255, 0.09);
+      --code: #0b0c10;
+      --text: #fafafa;
+      --muted: #a1a1aa;
+      --dim: #71717a;
+      --accent: #f97316;
+      --accent-soft: rgba(249, 115, 22, 0.14);
+      --teal: #10b981;
+      --teal-soft: rgba(16, 185, 129, 0.12);
+      --ok: #34d399;
+      --warn: #fbbf24;
+      --err: #f87171;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg); color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Inter, sans-serif;
+      line-height: 1.45; min-height: 100vh;
+    }
+    code, pre, .mono { font-family: "SF Mono", ui-monospace, Menlo, monospace; }
+
+    .sim-banner {
+      background: linear-gradient(90deg, rgba(249, 115, 22, 0.16), rgba(16, 185, 129, 0.14));
+      border-bottom: 1px solid rgba(249, 115, 22, 0.3);
+      padding: 8px 20px; font-size: 0.82rem;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .sim-banner strong { color: #ffedd5; }
+    .sim-banner a {
+      color: #6ee7b7; text-decoration: none; font-weight: 600;
+      border: 1px solid rgba(16, 185, 129, 0.35); padding: 3px 10px; border-radius: 6px;
+      background: rgba(12, 14, 19, 0.8);
+    }
+
+    header {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 13px 22px; background: var(--panel); border-bottom: 1px solid var(--border);
+      position: sticky; top: 0; z-index: 20;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.02rem; }
+    .brand img { width: 24px; height: 24px; border-radius: 6px; }
+    .badge {
+      background: var(--accent); color: #fff; font-family: "SF Mono", Menlo, monospace;
+      font-size: 0.72rem; padding: 3px 8px; border-radius: 6px; letter-spacing: 0.04em;
+    }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 10px; border-radius: 999px; font-size: 0.76rem; font-weight: 700;
+      border: 1px solid var(--border); background: var(--panel-alt); color: var(--muted);
+    }
+    .pill.ok { color: var(--ok); border-color: rgba(52, 211, 153, 0.35); }
+    .head-right { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .head-link {
+      color: var(--muted); text-decoration: none; font-size: 0.8rem; font-weight: 600;
+      border: 1px solid var(--border); padding: 5px 10px; border-radius: 7px;
+    }
+    .head-link:hover { color: #fff; border-color: var(--muted); }
+
+    main { max-width: 1420px; margin: 0 auto; padding: 18px 22px 36px; display: grid; gap: 16px; }
+
+    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 11px; }
+    .kpi { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 13px 15px; }
+    .kpi-l { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+    .kpi-v { font-size: 1.65rem; font-weight: 800; margin-top: 3px; font-variant-numeric: tabular-nums; }
+    .kpi-v.t { color: var(--ok); }
+    .kpi-v.o { color: #fdba74; }
+
+    .grid { display: grid; grid-template-columns: 320px 1fr; gap: 16px; }
+    @media (max-width: 960px) { .grid { grid-template-columns: 1fr; } }
+
+    .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+    .panel h2 {
+      font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.08em;
+      color: var(--muted); margin-bottom: 10px;
+    }
+    label { display: block; font-size: 0.76rem; color: var(--muted); margin-bottom: 4px; }
+    input, select, textarea {
+      width: 100%; background: var(--code); color: var(--text);
+      border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px;
+      font-family: "SF Mono", Menlo, monospace; font-size: 0.82rem;
+    }
+    textarea { min-height: 92px; resize: vertical; }
+
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      background: linear-gradient(135deg, #ff5a36 0%, #f97316 100%);
+      color: #fff; border: none; border-radius: 8px; padding: 8px 14px;
+      font-size: 0.82rem; font-weight: 700; cursor: pointer;
+    }
+    .btn:hover { filter: brightness(1.07); }
+    .btn-ghost {
+      background: var(--panel-alt); color: var(--text); border: 1px solid var(--border);
+    }
+    .btn-ghost:hover { border-color: var(--teal); filter: none; }
+    .btn-danger {
+      background: rgba(248, 113, 113, 0.14); color: #fca5a5; border: 1px solid rgba(248, 113, 113, 0.35);
+    }
+
+    .presets { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+    .preset {
+      padding: 5px 10px; border-radius: 999px; border: 1px solid var(--border);
+      background: var(--panel-alt); color: var(--muted); font-size: 0.74rem; font-weight: 600; cursor: pointer;
+    }
+    .preset:hover { color: #fff; border-color: var(--accent); }
+    .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin: 10px 0; }
+    .controls > div { flex: 1; min-width: 130px; }
+
+    .status-line {
+      font-family: "SF Mono", Menlo, monospace; font-size: 0.78rem;
+      padding: 8px 12px; border-radius: 8px; background: var(--code); border: 1px solid var(--border);
+      margin-bottom: 10px; color: var(--muted);
+    }
+    .status-line.ok { color: var(--ok); border-color: rgba(52, 211, 153, 0.35); }
+    .status-line.err { color: var(--err); border-color: rgba(248, 113, 113, 0.35); }
+
+    .split { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 10px; }
+    @media (max-width: 820px) { .split { grid-template-columns: 1fr; } }
+
+    pre.box {
+      background: var(--code); border: 1px solid var(--border); border-radius: 8px;
+      padding: 12px; font-size: 0.76rem; line-height: 1.5; overflow: auto; max-height: 290px; color: #e4e4e7;
+    }
+    .table-wrap { overflow-x: auto; margin-top: 8px; border: 1px solid var(--border); border-radius: 8px; }
+    table { width: 100%; border-collapse: collapse; font-family: "SF Mono", Menlo, monospace; font-size: 0.78rem; }
+    th, td { padding: 7px 10px; border-bottom: 1px solid rgba(255,255,255,0.06); text-align: left; }
+    th { background: var(--code); color: var(--muted); }
+    tr:last-child td { border-bottom: none; }
+
+    .vol-list { list-style: none; display: grid; gap: 6px; margin-top: 10px; font-family: "SF Mono", Menlo, monospace; font-size: 0.75rem; }
+    .vol-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 7px 10px; background: var(--code); border: 1px solid var(--border); border-radius: 7px;
+    }
+    .tree { list-style: none; font-family: "SF Mono", Menlo, monospace; font-size: 0.76rem; display: grid; gap: 4px; }
+    .tree .sub { padding-left: 14px; color: var(--muted); }
+    .tree .tbl { padding-left: 26px; color: #fdba74; }
+    .tree .vol { padding-left: 26px; color: #6ee7b7; }
+
+    footer {
+      border-top: 1px solid var(--border); text-align: center;
+      padding: 22px; font-size: 0.8rem; color: var(--dim);
+    }
+    footer a { color: #6ee7b7; text-decoration: none; }
+  </style>
+</head>
+<body>
+  <div class="sim-banner">
+    <div><strong>Client-Side Interactive Simulator</strong> &mdash; Faithful wire responses modeled from 11 scrubbed live Databricks VCR cassettes. Zero backend calls.</div>
+    <a href="index.html">&larr; Back to Overview</a>
+  </div>
+
+  <header>
+    <div class="brand">
+      <img src="assets/favicon.svg" alt="" />
+      <span>sqlhouse-local</span>
+      <span class="badge">sqlhoused v0.1.0</span>
+      <span class="pill ok">simulator ready</span>
+    </div>
+    <div class="head-right">
+      <a class="head-link" href="https://github.com/david-engelmann/sqlhouse-local">GitHub</a>
+      <a class="head-link" href="https://github.com/david-engelmann/sqlhouse-local/blob/main/docs/DEPLOYMENT.md">Deploy Docs</a>
+    </div>
+  </header>
+
+  <main>
+    <div class="kpis">
+      <div class="kpi"><div class="kpi-l">Statements</div><div class="kpi-v" id="kpi-stmts">0</div></div>
+      <div class="kpi"><div class="kpi-l">Succeeded</div><div class="kpi-v t" id="kpi-ok">0</div></div>
+      <div class="kpi"><div class="kpi-l">Pipe SQL |&gt;</div><div class="kpi-v o" id="kpi-pipe">0</div></div>
+      <div class="kpi"><div class="kpi-l">401 / 403 Denied</div><div class="kpi-v" id="kpi-denied" style="color:var(--err)">0</div></div>
+      <div class="kpi"><div class="kpi-l">Delta Version</div><div class="kpi-v t" id="kpi-delta">v0</div></div>
+      <div class="kpi"><div class="kpi-l">Volume Files</div><div class="kpi-v" id="kpi-vols">1</div></div>
+    </div>
+
+    <div class="grid">
+      <div style="display:grid; gap:16px; align-content:start;">
+        <section class="panel">
+          <h2>Principal &amp; RBAC Context</h2>
+          <label for="principal">Active OAuth Principal</label>
+          <select id="principal">
+            <option value="admin">sqlhouse-admin (ALL_PRIVILEGES)</option>
+            <option value="reader">sqlhouse-reader (SELECT, READ_VOLUME)</option>
+            <option value="guest">sqlhouse-guest (no grants -> 403)</option>
+            <option value="bad">invalid-token (bad JWT -> 401)</option>
+          </select>
+          <div style="margin-top:14px">
+            <h2>Unity Catalog Tree</h2>
+            <ul class="tree" id="uc-tree"></ul>
+          </div>
+        </section>
+
+        <section class="panel">
+          <h2>Volumes FS (/api/2.0/fs/files)</h2>
+          <label for="vol-name">File Path</label>
+          <input id="vol-name" value="notes.txt" />
+          <div style="height:8px"></div>
+          <label for="vol-content">Payload</label>
+          <input id="vol-content" value="hello from localhouse" />
+          <div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:10px">
+            <button class="btn" onclick="volPut()">PUT</button>
+            <button class="btn btn-ghost" onclick="volList()">LIST</button>
+            <button class="btn btn-danger" onclick="volTraversal()">Test ../etc/passwd</button>
+          </div>
+          <ul class="vol-list" id="vol-list"></ul>
+        </section>
+      </div>
+
+      <section class="panel">
+        <h2>SQL Statement Execution API (/api/2.0/sql/statements)</h2>
+        <div class="presets">
+          <button class="preset" data-preset="inline">INLINE JSON</button>
+          <button class="preset" data-preset="pipe">Pipe SQL |&gt;</button>
+          <button class="preset" data-preset="param">Named :target</button>
+          <button class="preset" data-preset="ext">EXTERNAL_LINKS Arrow</button>
+          <button class="preset" data-preset="insert">INSERT INTO (v+1)</button>
+          <button class="preset" data-preset="desc">DESCRIBE TABLE</button>
+          <button class="preset" data-preset="syntax">Syntax Error 42601</button>
+        </div>
+        <textarea id="sql">FROM workspace.default.sample_events |> WHERE id >= 2 |> SELECT id, name, score |> ORDER BY id</textarea>
+        <div class="controls">
+          <div>
+            <label for="disp">Disposition</label>
+            <select id="disp">
+              <option value="INLINE">INLINE</option>
+              <option value="EXTERNAL_LINKS">EXTERNAL_LINKS</option>
+            </select>
+          </div>
+          <div>
+            <label for="fmt">Format</label>
+            <select id="fmt">
+              <option value="JSON_ARRAY">JSON_ARRAY</option>
+              <option value="ARROW_STREAM">ARROW_STREAM</option>
+              <option value="CSV">CSV</option>
+            </select>
+          </div>
+          <div>
+            <label for="param">Param :target</label>
+            <input id="param" value="alpha" />
+          </div>
+          <div style="flex:0 0 auto">
+            <button class="btn" onclick="runSim()">Execute Statement</button>
+          </div>
+        </div>
+        <div id="status" class="status-line">Ready. Pick a preset or run your own query.</div>
+        <div id="results" class="table-wrap" style="display:none"></div>
+        <div class="split">
+          <div>
+            <h2>Lowered DataFusion SQL</h2>
+            <pre class="box" id="lowered">-- Pipe SQL |&gt; lowering preview appears here</pre>
+          </div>
+          <div>
+            <h2>Databricks Wire JSON Response</h2>
+            <pre class="box" id="wire">{}</pre>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer>
+    MIT License &middot; Part of <a href="https://localhouse.dev">localhouse.dev</a> &middot; Not affiliated with or endorsed by Databricks.
+  </footer>
+
+  <script>
+    const state = {
+      stmts: 0, ok: 0, pipe: 0, denied: 0, deltaVer: 0,
+      rows: [
+        [1, "alpha", 10.5],
+        [2, "beta", 20.0],
+        [3, "gamma", 30.25]
+      ],
+      volumes: new Map([["hello.txt", "hello-vcr"]]),
+      activePreset: "pipe"
+    };
+
+    const presets = {
+      inline: { sql: "SELECT id, name, score FROM workspace.default.sample_events ORDER BY id", disp: "INLINE", fmt: "JSON_ARRAY" },
+      pipe: { sql: "FROM workspace.default.sample_events |> WHERE id >= 2 |> SELECT id, name, score |> ORDER BY id", disp: "INLINE", fmt: "JSON_ARRAY" },
+      param: { sql: "SELECT id, name FROM workspace.default.sample_events WHERE name = :target", disp: "INLINE", fmt: "JSON_ARRAY" },
+      ext: { sql: "SELECT id, name, score FROM workspace.default.sample_events ORDER BY id", disp: "EXTERNAL_LINKS", fmt: "ARROW_STREAM" },
+      insert: { sql: "INSERT INTO workspace.default.sample_events VALUES (4, 'delta', 42.75)", disp: "INLINE", fmt: "JSON_ARRAY" },
+      desc: { sql: "DESCRIBE TABLE workspace.default.sample_events", disp: "INLINE", fmt: "JSON_ARRAY" },
+      syntax: { sql: "SELECT * FROM (", disp: "INLINE", fmt: "JSON_ARRAY" }
+    };
+
+    document.querySelectorAll(".preset").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const key = btn.dataset.preset;
+        state.activePreset = key;
+        const p = presets[key];
+        document.getElementById("sql").value = p.sql;
+        document.getElementById("disp").value = p.disp;
+        document.getElementById("fmt").value = p.fmt;
+        runSim();
+      });
+    });
+
+    function reqId() { return crypto.randomUUID ? crypto.randomUUID() : "00000000-0000-4000-8000-000000000001"; }
+
+    function updateKpis() {
+      document.getElementById("kpi-stmts").textContent = state.stmts;
+      document.getElementById("kpi-ok").textContent = state.ok;
+      document.getElementById("kpi-pipe").textContent = state.pipe;
+      document.getElementById("kpi-denied").textContent = state.denied;
+      document.getElementById("kpi-delta").textContent = "v" + state.deltaVer;
+      document.getElementById("kpi-vols").textContent = state.volumes.size;
+      document.getElementById("uc-tree").innerHTML = `
+        <li>workspace</li>
+        <li class="sub">default</li>
+        <li class="tbl">sample_events (DELTA v${state.deltaVer}, ${state.rows.length} rows)</li>
+        <li class="vol">sample_vol (${state.volumes.size} file${state.volumes.size === 1 ? "" : "s"})</li>`;
+      renderVolumes();
+    }
+
+    function renderVolumes() {
+      const ul = document.getElementById("vol-list");
+      ul.innerHTML = "";
+      for (const [k, v] of state.volumes.entries()) {
+        const li = document.createElement("li");
+        li.className = "vol-item";
+        li.innerHTML = `<span>${esc(k)} (${v.length}B)</span>`;
+        const del = document.createElement("button");
+        del.className = "btn btn-ghost";
+        del.style.padding = "3px 8px";
+        del.textContent = "DEL";
+        del.onclick = () => volDelete(k);
+        li.appendChild(del);
+        ul.appendChild(li);
+      }
+    }
+
+    function showResponse(httpStatus, ok, msg, payload, cols, rows, loweredText) {
+      const statusEl = document.getElementById("status");
+      statusEl.className = "status-line " + (ok ? "ok" : "err");
+      statusEl.textContent = `HTTP ${httpStatus} — ${msg}`;
+      document.getElementById("wire").textContent = JSON.stringify(payload, null, 2);
+      if (loweredText !== null) document.getElementById("lowered").textContent = loweredText;
+      const resEl = document.getElementById("results");
+      if (cols && rows) {
+        let html = "<table><thead><tr>" + cols.map(c => `<th>${esc(c.name)} <span style="color:#71717a">${esc(c.type_name)}</span></th>`).join("") + "</tr></thead><tbody>";
+        for (const r of rows) html += "<tr>" + r.map(v => `<td>${esc(String(v))}</td>`).join("") + "</tr>";
+        html += "</tbody></table>";
+        resEl.innerHTML = html;
+        resEl.style.display = "block";
+      } else {
+        resEl.style.display = "none";
+      }
+      updateKpis();
+    }
+
+    function checkAuth(required) {
+      const p = document.getElementById("principal").value;
+      if (p === "bad") {
+        state.denied++;
+        showResponse(401, false, "Numeric error_code: 401 (matches live Databricks)", {
+          error_code: 401,
+          message: `Credential was not sent or was of an unsupported type for this API. [ReqId: ${reqId()}]`
+        }, null, null, null);
+        return false;
+      }
+      if (p === "guest" || (p === "reader" && (required === "MODIFY" || required === "WRITE_VOLUME"))) {
+        state.denied++;
+        showResponse(403, false, `PERMISSION_DENIED (${required})`, {
+          error_code: "PERMISSION_DENIED",
+          message: `User does not have ${required} on requested securable.`,
+          request_id: reqId()
+        }, null, null, null);
+        return false;
+      }
+      return true;
+    }
+
+    function runSim() {
+      const sql = document.getElementById("sql").value.trim();
+      const disp = document.getElementById("disp").value;
+      const fmt = document.getElementById("fmt").value;
+      const target = document.getElementById("param").value;
+      state.stmts++;
+
+      const isWrite = /^INSERT\b/i.test(sql);
+      if (!checkAuth(isWrite ? "MODIFY" : "SELECT")) return;
+
+      if (sql.includes("SELECT * FROM (") || sql.endsWith("(")) {
+        return showResponse(200, false, "FAILED (SQLSTATE 42601)", {
+          statement_id: reqId(),
+          status: {
+            state: "FAILED",
+            sql_state: "42601",
+            error: {
+              error_code: "BAD_REQUEST",
+              message: "[PARSE_SYNTAX_ERROR] Syntax error at or near end of input. SQLSTATE: 42601"
+            }
+          }
+        }, null, null, "-- parse error before execution");
+      }
+
+      if (isWrite) {
+        const nextId = state.rows.length + 1;
+        state.rows.push([nextId, "delta-" + nextId, +(nextId * 10.25).toFixed(2)]);
+        state.deltaVer++;
+        state.ok++;
+        const cols = [{ name: "num_affected_rows", position: 0, type_name: "LONG", type_text: "BIGINT" }];
+        return showResponse(200, true, `SUCCEEDED — committed Delta v${state.deltaVer}`, {
+          statement_id: reqId(),
+          status: { state: "SUCCEEDED" },
+          manifest: { format: "JSON_ARRAY", schema: { column_count: 1, columns: cols }, total_row_count: 1 },
+          result: { data_array: [["1"]] }
+        }, cols, [["1"]], sql);
+      }
+
+      if (/^DESCRIBE\b/i.test(sql)) {
+        state.ok++;
+        const cols = [
+          { name: "col_name", position: 0, type_name: "STRING", type_text: "STRING" },
+          { name: "data_type", position: 1, type_name: "STRING", type_text: "STRING" },
+          { name: "comment", position: 2, type_name: "STRING", type_text: "STRING" }
+        ];
+        const rows = [["id", "bigint", ""], ["name", "string", ""], ["score", "double", ""]];
+        return showResponse(200, true, "SUCCEEDED — 3 columns", {
+          statement_id: reqId(),
+          status: { state: "SUCCEEDED" },
+          manifest: { format: "JSON_ARRAY", schema: { column_count: 3, columns: cols }, total_row_count: 3 },
+          result: { data_array: rows }
+        }, cols, rows, sql);
+      }
+
+      let lowered = sql;
+      let outRows = state.rows.map(r => r.map(String));
+      let cols = [
+        { name: "id", position: 0, type_name: "LONG", type_text: "BIGINT" },
+        { name: "name", position: 1, type_name: "STRING", type_text: "STRING" },
+        { name: "score", position: 2, type_name: "DOUBLE", type_text: "DOUBLE" }
+      ];
+
+      if (sql.includes("|>")) {
+        state.pipe++;
+        outRows = state.rows.filter(r => r[0] >= 2).map(r => r.map(String));
+        lowered = "SELECT id, name, score\nFROM workspace.default.sample_events\nWHERE id >= 2\nORDER BY id";
+      } else if (sql.includes(":target")) {
+        outRows = state.rows.filter(r => r[1] === target).map(r => [String(r[0]), r[1]]);
+        cols = cols.slice(0, 2);
+        lowered = "SELECT id, name\nFROM workspace.default.sample_events\nWHERE name = $target  -- bound ParamValues";
+      }
+
+      state.ok++;
+      if (disp === "EXTERNAL_LINKS") {
+        const stmtId = reqId();
+        return showResponse(200, true, `SUCCEEDED — signed ${fmt} chunk`, {
+          statement_id: stmtId,
+          status: { state: "SUCCEEDED" },
+          manifest: {
+            format: fmt,
+            schema: { column_count: cols.length, columns: cols },
+            total_chunk_count: 1,
+            chunks: [{ chunk_index: 0, row_offset: 0, row_count: outRows.length, byte_count: 640 }],
+            total_row_count: outRows.length,
+            total_byte_count: 640,
+            truncated: false
+          },
+          result: {
+            external_links: [{
+              chunk_index: 0,
+              internal_link: `/api/2.0/sql/statements/${stmtId}/result/chunks/0`,
+              external_link: "http://127.0.0.1:8086/_sqlhouse/chunks/<hmac-sha256-token>",
+              expiration: new Date(Date.now() + 900000).toISOString(),
+              byte_count: 640,
+              row_count: outRows.length,
+              row_offset: 0
+            }]
+          }
+        }, cols, outRows, lowered);
+      }
+
+      showResponse(200, true, `SUCCEEDED — ${outRows.length} row(s)`, {
+        statement_id: reqId(),
+        status: { state: "SUCCEEDED" },
+        manifest: {
+          format: fmt,
+          schema: { column_count: cols.length, columns: cols },
+          total_chunk_count: 1,
+          chunks: [{ chunk_index: 0, row_offset: 0, row_count: outRows.length }],
+          total_row_count: outRows.length,
+          truncated: false
+        },
+        result: { chunk_index: 0, row_offset: 0, row_count: outRows.length, data_array: outRows }
+      }, cols, outRows, lowered);
+    }
+
+    function volPut() {
+      if (!checkAuth("WRITE_VOLUME")) return;
+      const name = document.getElementById("vol-name").value.trim();
+      const body = document.getElementById("vol-content").value;
+      if (name.includes("..") || name.startsWith("/") || name.includes("\\")) {
+        return showResponse(400, false, "INVALID_PARAMETER_VALUE (traversal blocked)", {
+          error_code: "INVALID_PARAMETER_VALUE",
+          message: "invalid path: path traversal or empty segment is forbidden",
+          request_id: reqId()
+        }, null, null, null);
+      }
+      state.volumes.set(name, body);
+      showResponse(204, true, `PUT /Volumes/workspace/default/sample_vol/${name}`, {}, null, null, null);
+    }
+
+    function volDelete(name) {
+      if (!checkAuth("WRITE_VOLUME")) return;
+      state.volumes.delete(name);
+      showResponse(204, true, `DELETE /Volumes/workspace/default/sample_vol/${name}`, {}, null, null, null);
+    }
+
+    function volList() {
+      if (!checkAuth("READ_VOLUME")) return;
+      const contents = Array.from(state.volumes.entries()).map(([name, val]) => ({
+        path: `/Volumes/workspace/default/sample_vol/${name}`,
+        is_directory: false,
+        file_size: val.length,
+        last_modified: Date.now(),
+        name
+      }));
+      showResponse(200, true, `LIST — ${contents.length} file(s)`, { contents }, null, null, null);
+    }
+
+    function volTraversal() {
+      if (!checkAuth("READ_VOLUME")) return;
+      showResponse(400, false, "INVALID_PARAMETER_VALUE — path traversal rejected", {
+        error_code: "INVALID_PARAMETER_VALUE",
+        message: "invalid path: path traversal or empty segment is forbidden",
+        request_id: reqId()
+      }, null, null, null);
+    }
+
+    function esc(s) {
+      return s.replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+    }
+
+    updateKpis();
+    runSim();
+  </script>
+</body>
+</html>

@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630" role="img" aria-label="sqlhouse-local OpenGraph Card">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0b0c10"/>
+      <stop offset="100%" stop-color="#09090b"/>
+    </linearGradient>
+    <radialGradient id="g1" cx="18%" cy="10%" r="55%">
+      <stop offset="0%" stop-color="#f97316" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#f97316" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="g2" cx="85%" cy="85%" r="55%">
+      <stop offset="0%" stop-color="#10b981" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#10b981" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="pill" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#f97316"/>
+      <stop offset="100%" stop-color="#fb923c"/>
+    </linearGradient>
+    <style>
+      .sans { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif; }
+      .mono { font-family: "SF Mono", ui-monospace, Menlo, monospace; }
+    </style>
+  </defs>
+  <rect width="1200" height="630" fill="url(#bg)"/>
+  <rect width="1200" height="630" fill="url(#g1)"/>
+  <rect width="1200" height="630" fill="url(#g2)"/>
+  <rect x="34" y="34" width="1132" height="562" rx="26" fill="none" stroke="rgba(255,255,255,0.1)" stroke-width="2"/>
+
+  <!-- Brand -->
+  <rect x="82" y="88" width="54" height="54" rx="13" fill="#181920" stroke="#30323d" stroke-width="2"/>
+  <path d="M97 104 L108 115 L97 126" fill="none" stroke="#f97316" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <line x1="115" y1="102" x2="115" y2="128" stroke="#fafafa" stroke-width="3.8" stroke-linecap="round"/>
+  <circle cx="124" cy="115" r="4" fill="#10b981"/>
+  <text x="154" y="123" class="sans" font-size="28" font-weight="800" fill="#fafafa">sqlhouse-local</text>
+  <rect x="366" y="99" width="108" height="32" rx="8" fill="url(#pill)"/>
+  <text x="420" y="121" text-anchor="middle" class="mono" font-size="16" font-weight="700" fill="#fff">sqlhoused</text>
+
+  <!-- Eyebrow -->
+  <rect x="82" y="182" width="490" height="36" rx="18" fill="rgba(16,185,129,0.12)" stroke="rgba(16,185,129,0.38)"/>
+  <text x="104" y="206" class="mono" font-size="15" font-weight="700" fill="#6ee7b7">v0.1.0 · 11 Live VCR Cases (0 Diffs) · MSRV 1.95.0</text>
+
+  <!-- Headline -->
+  <text x="82" y="294" class="sans" font-size="68" font-weight="800" fill="#fafafa">Databricks SQL API,</text>
+  <text x="82" y="372" class="sans" font-size="68" font-weight="800" fill="#d4d4d8">Running 100% Locally.</text>
+
+  <!-- Subtitle -->
+  <text x="82" y="432" class="sans" font-size="24" fill="#a1a1aa">Apache DataFusion + delta-rs + pipesql-core (|&gt;) + UC Volumes &amp; RBAC.</text>
+
+  <!-- Bottom badges -->
+  <rect x="82" y="492" width="218" height="44" rx="10" fill="#121318" stroke="rgba(255,255,255,0.14)"/>
+  <text x="191" y="520" text-anchor="middle" class="mono" font-size="16" fill="#fdba74">/api/2.0/sql/statements</text>
+
+  <rect x="318" y="492" width="218" height="44" rx="10" fill="#121318" stroke="rgba(255,255,255,0.14)"/>
+  <text x="427" y="520" text-anchor="middle" class="mono" font-size="16" fill="#6ee7b7">Pipe SQL |&gt; Native</text>
+
+  <rect x="554" y="492" width="218" height="44" rx="10" fill="#121318" stroke="rgba(255,255,255,0.14)"/>
+  <text x="663" y="520" text-anchor="middle" class="mono" font-size="16" fill="#e4e4e7">EXTERNAL_LINKS Arrow</text>
+
+  <text x="1118" y="522" text-anchor="end" class="mono" font-size="16" fill="#71717a">localhouse.dev · MIT</text>
+  <text x="82" y="568" class="sans" font-size="14" fill="#71717a">Not affiliated with or endorsed by Databricks.</text>
+</svg>

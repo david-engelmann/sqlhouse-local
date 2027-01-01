@@ -25,4 +25,5 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Token-scrubbing HTTP VCR recorder, secret leak scanner, and `--strict-diff` offline conformance replayer.
 - `proptest` fuzzing suites covering volume path sanitization, named parameter binding, and VCR secret scrubbing.
 - Observability endpoints (`GET /healthz`, `GET /readyz`, `GET /metrics`).
-- GitHub Actions CI (`ubuntu-latest` build/lint/test/doc, MSRV `1.95.0`, `cargo-deny`, offline VCR strict-diff & leak scan), advisory macOS workflows, and `release.yml` with GHCR container image publishing.
+- GitHub Actions CI (`ubuntu-latest` build/lint/test/doc, MSRV `1.95.0`, `cargo-deny`, offline VCR strict-diff & leak scan), advisory macOS workflows, GitHub Pages deployment (`site/` with interactive browser simulator and SVG architecture/OG assets), and `release.yml` with GHCR container image publishing.
+- Deployment & release tooling: `.dockerignore`, `Makefile`, and `docs/DEPLOYMENT.md`.

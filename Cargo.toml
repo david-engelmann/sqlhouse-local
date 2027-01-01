@@ -13,7 +13,7 @@ version = "0.1.0"
 edition = "2021"
 rust-version = "1.95.0"
 license = "MIT"
-homepage = "https://localhouse.dev"
+homepage = "https://david-engelmann.github.io/sqlhouse-local/"
 repository = "https://github.com/david-engelmann/sqlhouse-local"
 authors = ["David Engelmann"]
 

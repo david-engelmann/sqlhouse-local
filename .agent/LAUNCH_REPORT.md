@@ -24,7 +24,9 @@ Five MIT-licensed Rust crates (edition 2021, MSRV `1.95.0`):
 - Re-ran `sqlhoused vcr-replay --fixtures tests/fixtures/live --strict-diff` -> **11/11 clean**.
 
 ## Packaging, Containers & DX
-- `rust-toolchain.toml`, multi-stage non-root `Dockerfile`, and `docker-compose.yml` (port `8086`, healthcheck on `/healthz`).
+- `rust-toolchain.toml`, multi-stage non-root `Dockerfile`, `.dockerignore`, `docker-compose.yml` (port `8086`, healthcheck on `/healthz`), `Makefile`, and `docs/DEPLOYMENT.md`.
+- GitHub Pages site (`site/index.html`, `site/demo.html`, `site/assets/{favicon,architecture,og-card}.svg`) deployed by `.github/workflows/pages.yml`.
+- Upgraded embedded zero-CDN obsidian/amber/emerald Web Console (`GET /`) with principal switcher, preset chips, live `/metrics` counter, copyable `curl` snippet, and Volumes FS panel.
 - Examples: `examples/sqlhouse.toml`, `examples/python_sdk_quickstart.py`, `examples/curl_quickstart.sh`.
 - Community & project docs: `README.md`, `ROADMAP.md`, `COMPATIBILITY.md`, `CHANGELOG.md`, `DATABRICKS_CAPTURE.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`.
 

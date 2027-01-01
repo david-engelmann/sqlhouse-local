@@ -1,0 +1,11 @@
+target/
+.git/
+.sqlhouse-data/
+site/
+docs/
+.agent/
+*.log
+.env
+.env.*
+.DS_Store
+dist/
